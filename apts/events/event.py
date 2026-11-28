@@ -1,7 +1,8 @@
 import json
 import logging
+import math
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import TYPE_CHECKING, Any, Optional
 
 from apts.events.calculations.event import (
@@ -46,6 +47,50 @@ __all__ = [
 ]
 
 
+def _to_utc_datetime(value: Any) -> datetime | None:
+    """Coerces a datetime-like value into an aware UTC datetime, or None."""
+    if value is None:
+        return None
+    if hasattr(value, "utc_datetime"):
+        value = value.utc_datetime()
+    if not isinstance(value, datetime):
+        return None
+    if value.tzinfo is None:
+        value = value.replace(tzinfo=utc)
+    return value.astimezone(utc)
+
+
+def _coerce_int(value: Any) -> int | None:
+    """Returns ``int(value)`` or None for missing/non-numeric values."""
+    if value is None:
+        return None
+    try:
+        if isinstance(value, float) and math.isnan(value):
+            return None
+        return int(value)
+    except (TypeError, ValueError, OverflowError):
+        return None
+
+
+def _resolve_sun_altitude(place: Optional["Place"], dt_utc: datetime) -> float | None:
+    """Topocentric Sun altitude in degrees at ``dt_utc``, or None."""
+    if place is None or not hasattr(place, "get_altitude"):
+        return None
+    try:
+        t_sf = place.ts.utc(
+            dt_utc.year,
+            dt_utc.month,
+            dt_utc.day,
+            dt_utc.hour,
+            dt_utc.minute,
+            dt_utc.second,
+        )
+        altitude = float(place.get_altitude(place.sun, t_sf))
+    except (ValueError, KeyError, AttributeError, TypeError):
+        return None
+    return None if math.isnan(altitude) else altitude
+
+
 @dataclass
 class EventExportData:
     """DTO matching the Stargazer Earth JSON schema specification."""
@@ -63,6 +108,10 @@ class EventExportData:
     chart_datetime_utc: str | None = None
     chart_time_note: str | None = None
     target_altitude_deg: float | None = None
+    event_type: str | None = None
+    rarity: int | None = None
+    duration: int | None = None
+    is_daytime: bool | None = None
 
     def to_dict(self) -> dict[str, Any]:
         d = {
@@ -85,6 +134,14 @@ class EventExportData:
             d["chart_time_note"] = self.chart_time_note
         if self.target_altitude_deg is not None:
             d["target_altitude_deg"] = round(float(self.target_altitude_deg), 1)
+        if self.event_type:
+            d["event_type"] = self.event_type
+        if self.rarity is not None:
+            d["rarity"] = self.rarity
+        if self.duration is not None:
+            d["duration"] = self.duration
+        if self.is_daytime is not None:
+            d["is_daytime"] = self.is_daytime
         return d
 
 
@@ -120,6 +177,19 @@ class Event:
         self.angular_separation = angular_separation
         self.place = place
         self.extra_data = extra_data or {}
+
+        # Recommendation metadata carried by calculated event rows.
+        event_type = self.extra_data.get("type") or self.extra_data.get("event_type")
+        self.event_type = str(event_type) if event_type else None
+        self.rarity = _coerce_int(self.extra_data.get("rarity"))
+        self.duration = _coerce_int(self.extra_data.get("duration"))
+        self._sun_altitude_deg: float | None = None
+        raw_sun_altitude = self.extra_data.get("sun_altitude")
+        if raw_sun_altitude is not None:
+            try:
+                self._sun_altitude_deg = float(raw_sun_altitude)
+            except (TypeError, ValueError):
+                self._sun_altitude_deg = None
 
         # Resolve topocentric position and sky brightness
         self.azimuth_deg, self.altitude_deg, self.sky_brightness = resolve_topocentric_state(
@@ -174,6 +244,10 @@ class Event:
             chart_datetime_utc=getattr(self, "chart_datetime_utc", None),
             chart_time_note=getattr(self, "chart_time_note", None),
             target_altitude_deg=getattr(self, "target_altitude_deg", self.altitude_deg),
+            event_type=self.event_type,
+            rarity=self.rarity,
+            duration=self.duration,
+            is_daytime=self.is_daytime,
         )
 
     def to_dict(self) -> dict[str, Any]:
@@ -183,6 +257,46 @@ class Event:
     def to_json(self, indent: int = 2) -> str:
         """Returns JSON string matching the Stargazer schema."""
         return json.dumps(self.to_dict(), indent=indent, ensure_ascii=False)
+
+    @property
+    def sun_altitude_deg(self) -> float | None:
+        """Topocentric Sun altitude at the event time, computed lazily."""
+        if self._sun_altitude_deg is None:
+            self._sun_altitude_deg = _resolve_sun_altitude(self.place, self.dt_utc)
+        return self._sun_altitude_deg
+
+    @property
+    def is_daytime(self) -> bool | None:
+        """True when the Sun is above the horizon at the event time.
+
+        Returns None when the Sun altitude is unknown (no place and no
+        precomputed ``sun_altitude`` in the source data).
+        """
+        altitude = self.sun_altitude_deg
+        if altitude is None:
+            return None
+        return altitude > 0.0
+
+    def overlaps_window(self, start: Any, end: Any) -> bool:
+        """True when the event's active interval overlaps ``[start, end]``.
+
+        Events without a known duration are treated as instantaneous. Naive
+        datetimes are interpreted as UTC, reversed bounds are normalized, and
+        Skyfield ``Time`` objects are accepted via ``utc_datetime()``.
+        """
+        start_utc = _to_utc_datetime(start)
+        end_utc = _to_utc_datetime(end)
+        if start_utc is None or end_utc is None:
+            return False
+        if end_utc < start_utc:
+            start_utc, end_utc = end_utc, start_utc
+
+        event_start = self.dt_utc
+        if self.duration and self.duration > 0:
+            event_end = event_start + timedelta(seconds=self.duration)
+        else:
+            event_end = event_start
+        return event_start <= end_utc and event_end >= start_utc
 
     def generate_finder_chart(
         self,
