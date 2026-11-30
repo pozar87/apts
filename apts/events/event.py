@@ -3,7 +3,7 @@ import logging
 import math
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
-from typing import TYPE_CHECKING, Any, Optional
+from typing import TYPE_CHECKING, Any, Optional, Union
 
 from apts.events.calculations.event import (
     CATEGORY_RULES,
@@ -26,6 +26,7 @@ from apts.events.calculations.event import (
 
 if TYPE_CHECKING:
     from apts.place import Place
+    from matplotlib.figure import Figure
 
 logger = logging.getLogger(__name__)
 utc = timezone.utc
@@ -305,16 +306,17 @@ class Event:
         figsize: tuple = (10, 8),
         dpi: int = 150,
         **kwargs,
-    ) -> bytes | str:
+    ) -> Union[bytes, str, "Figure"]:
         """
         Generates a clean sky finder chart at the moment of the event.
 
         Returns:
-            bytes for 'png', or str/bytes for 'svg'.
+            bytes for 'png', str for 'svg', or a matplotlib ``Figure`` when
+            ``format`` is ``None``/``figure``.
         """
         from apts.visualization.finder_chart import generate_finder_chart
 
-        res = generate_finder_chart(
+        return generate_finder_chart(
             self,
             format=format,
             theme=theme,
@@ -322,7 +324,6 @@ class Event:
             dpi=dpi,
             **kwargs,
         )
-        return res if res is not None else b"" if format == "png" else ""
 
     @classmethod
     def from_dict(cls, data: dict[str, Any], place: Optional["Place"] = None) -> "Event":
