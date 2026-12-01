@@ -99,10 +99,12 @@ class Telescope(OpticalEquipment):
         return self._outputs[0][1] if self._outputs else None
 
     def focal_ratio(self):
-        focal_length_mm = self.focal_length.to("mm").magnitude
-        aperture_mm = self.aperture.to("mm").magnitude
-        ratio = telescope_calc.calculate_focal_ratio(focal_length_mm, aperture_mm)
-        return ratio * get_unit_registry().dimensionless
+        if "focal_ratio" not in self._calc_cache:
+            focal_length_mm = self.focal_length.to("mm").magnitude
+            aperture_mm = self.aperture.to("mm").magnitude
+            ratio = telescope_calc.calculate_focal_ratio(focal_length_mm, aperture_mm)
+            self._calc_cache["focal_ratio"] = ratio * get_unit_registry().dimensionless
+        return self._calc_cache["focal_ratio"]
 
     def aperture_area(self):
         """
@@ -130,8 +132,13 @@ class Telescope(OpticalEquipment):
         https://en.wikipedia.org/wiki/Dawes%27_limit
         :return: limit in arcsecond
         """
-        aperture_mm = self.aperture.to("mm").magnitude
-        return telescope_calc.calculate_dawes_limit(aperture_mm) * get_unit_registry().arcsecond
+        if "dawes_limit" not in self._calc_cache:
+            aperture_mm = self.aperture.to("mm").magnitude
+            self._calc_cache["dawes_limit"] = (
+                telescope_calc.calculate_dawes_limit(aperture_mm)
+                * get_unit_registry().arcsecond
+            )
+        return self._calc_cache["dawes_limit"]
 
     def rayleigh_limit(self, wavelength_nm: float = 550):
         """
@@ -142,8 +149,14 @@ class Telescope(OpticalEquipment):
         :param wavelength_nm: wavelength in nanometers (default 550nm for green light)
         :return: limit in arcsecond
         """
-        aperture_mm = self.aperture.to("mm").magnitude
-        return telescope_calc.calculate_rayleigh_limit(aperture_mm, wavelength_nm) * get_unit_registry().arcsecond
+        cache_key = f"rayleigh_limit_{wavelength_nm}"
+        if cache_key not in self._calc_cache:
+            aperture_mm = self.aperture.to("mm").magnitude
+            self._calc_cache[cache_key] = (
+                telescope_calc.calculate_rayleigh_limit(aperture_mm, wavelength_nm)
+                * get_unit_registry().arcsecond
+            )
+        return self._calc_cache[cache_key]
 
     def limiting_magnitude(self):
         """
@@ -151,9 +164,15 @@ class Telescope(OpticalEquipment):
         Uses effective aperture diameter for better accuracy when central obstruction is present.
         :return: range in magnitude
         """
-        aperture_mm = self.aperture.to("mm").magnitude
-        central_obstruction_mm = self.central_obstruction.to("mm").magnitude
-        return telescope_calc.calculate_limiting_magnitude(aperture_mm, central_obstruction_mm)
+        if "limiting_magnitude" not in self._calc_cache:
+            aperture_mm = self.aperture.to("mm").magnitude
+            central_obstruction_mm = self.central_obstruction.to("mm").magnitude
+            self._calc_cache["limiting_magnitude"] = (
+                telescope_calc.calculate_limiting_magnitude(
+                    aperture_mm, central_obstruction_mm
+                )
+            )
+        return self._calc_cache["limiting_magnitude"]
 
     def light_grasp_ratio(self, other_aperture):
         """
@@ -180,8 +199,12 @@ class Telescope(OpticalEquipment):
         Above this limit, the image usually becomes blurry and loses contrast due to diffraction.
         Source: Sidgwick, J. B. (1971), "Amateur Astronomer's Handbook".
         """
-        aperture_mm = self.aperture.to("mm").magnitude
-        return telescope_calc.calculate_highest_useful_magnification(aperture_mm)
+        if "highest_useful_magnification" not in self._calc_cache:
+            aperture_mm = self.aperture.to("mm").magnitude
+            self._calc_cache["highest_useful_magnification"] = (
+                telescope_calc.calculate_highest_useful_magnification(aperture_mm)
+            )
+        return self._calc_cache["highest_useful_magnification"]
 
     def lowest_useful_magnification(self, pupil_diameter_mm: float = 7.0) -> float:
         """
@@ -191,8 +214,15 @@ class Telescope(OpticalEquipment):
         in an exit pupil larger than the eye, wasting gathered light.
         Source: Sidgwick, J. B. (1971), "Amateur Astronomer's Handbook".
         """
-        aperture_mm = self.aperture.to("mm").magnitude
-        return telescope_calc.calculate_lowest_useful_magnification(aperture_mm, pupil_diameter_mm)
+        cache_key = f"lowest_useful_magnification_{pupil_diameter_mm}"
+        if cache_key not in self._calc_cache:
+            aperture_mm = self.aperture.to("mm").magnitude
+            self._calc_cache[cache_key] = (
+                telescope_calc.calculate_lowest_useful_magnification(
+                    aperture_mm, pupil_diameter_mm
+                )
+            )
+        return self._calc_cache[cache_key]
 
     def min_useful_zoom(self):
         """

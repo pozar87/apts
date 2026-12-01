@@ -10,6 +10,7 @@ class ExposureMixIn:
     if TYPE_CHECKING:
         output: Any
         telescope: Any
+        _cache: dict[str, Any]
         def effective_barlow(self) -> float: ...
         def pixel_scale(self) -> Optional["Quantity"]: ...
 
@@ -34,9 +35,14 @@ class ExposureMixIn:
         Source: Frédéric Michaud, Société Astronomique du Havre (SAH)
         https://sahavre.fr/wp/regle-npf-rule/
         """
+        cache_key = f"npf_rule_{declination}_{k}_{simplified}"
+        if cache_key in self._cache:
+            return self._cache[cache_key]
+
         if not hasattr(self.output, "pixel_size") or not hasattr(
             self.telescope, "focal_ratio"
         ):
+            self._cache[cache_key] = None
             return None
 
         # F-number (N)
@@ -44,13 +50,15 @@ class ExposureMixIn:
         # Pixel pitch in microns (P)
         p_size_q = self.output.pixel_size()
         if p_size_q is None:
+            self._cache[cache_key] = None
             return None
         p = p_size_q.to("micrometer").magnitude
         # Focal length in mm (F)
         f = (self.telescope.focal_length * self.effective_barlow()).to("mm").magnitude
 
         res = optics_utils.calculate_npf_rule(n, p, f, declination, k, simplified)
-        return float(res) * get_unit_registry().second
+        self._cache[cache_key] = float(res) * get_unit_registry().second
+        return self._cache[cache_key]
 
     def estimated_star_trailing(
         self, exposure_time: float, declination: float = 0
@@ -130,13 +138,17 @@ class ExposureMixIn:
         Calculates the maximum exposure time to avoid star trailing using the classic Rule of 500.
         Formula: t = 500 / (F_actual * crop_factor)
         """
+        if "rule_of_500" in self._cache:
+            return self._cache["rule_of_500"]
+
         # Actual focal length
         f_actual = (
             (self.telescope.focal_length * self.effective_barlow()).to("mm").magnitude
         )
 
         if f_actual == 0:
-            return 0 * get_unit_registry().second
+            self._cache["rule_of_500"] = 0 * get_unit_registry().second
+            return self._cache["rule_of_500"]
 
         sensor_width = None
         sensor_height = None
@@ -147,4 +159,5 @@ class ExposureMixIn:
             sensor_height = self.output.sensor_height.to("mm").magnitude
 
         t = optics_utils.calculate_rule_of_500(f_actual, sensor_width, sensor_height)
-        return t * get_unit_registry().second
+        self._cache["rule_of_500"] = t * get_unit_registry().second
+        return self._cache["rule_of_500"]

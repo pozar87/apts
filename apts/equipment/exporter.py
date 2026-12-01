@@ -5,7 +5,7 @@ import numpy
 import pandas as pd
 
 from ..constants import EquipmentTableLabels, GraphConstants, OpticalType
-from ..i18n import gettext_, language_context
+from ..i18n import get_language, gettext_, language_context
 from ..opticalequipment import NakedEye
 from ..optics import OpticalPath
 
@@ -21,6 +21,13 @@ class EquipmentExporter:
         self.equipment = equipment
 
     def data(self, language: Optional[str] = None) -> pd.DataFrame:
+        # ``language=None`` means "use the current thread language", so key the
+        # cache by the resolved language to keep invalidating on language changes.
+        cache_key = language if language is not None else get_language()
+        cached = self.equipment._data_cache.get(cache_key)
+        if cached is not None:
+            return cached.copy()
+
         with language_context(language):
             result = self._generate_data()
             # Translate Type column using vectorized mapping
@@ -36,9 +43,17 @@ class EquipmentExporter:
             # Remove internal columns
             if EquipmentTableLabels.IS_NAKED_EYE in result.columns:
                 result = result.drop(columns=[EquipmentTableLabels.IS_NAKED_EYE])
+
+        # Store a copy so callers mutating the returned frame cannot corrupt it.
+        self.equipment._data_cache[cache_key] = result.copy()
         return result
 
     def _generate_data(self) -> pd.DataFrame:
+        cache_key = get_language()
+        cached = self.equipment._raw_data_cache.get(cache_key)
+        if cached is not None:
+            return cached.copy()
+
         columns = [
             EquipmentTableLabels.LABEL,
             EquipmentTableLabels.TYPE,
@@ -86,6 +101,10 @@ class EquipmentExporter:
             result["ID"] = []
             result = result[["ID"] + columns]
 
+        # Cache the raw frame for this language (labels are translated while the
+        # rows are built). ``data()`` translates a private copy; returning a copy
+        # from the cache keeps direct callers safe.
+        self.equipment._raw_data_cache[cache_key] = result.copy()
         return result  # pyright: ignore
 
     def _extract_path_row(self, path: OpticalPath) -> list:

@@ -106,8 +106,11 @@ class SmartTelescope(Telescope):
         return False
 
     def pixel_size(self):
+        if "pixel_size" in self._calc_cache:
+            return self._calc_cache["pixel_size"]
         if hasattr(self, "_pixel_size") and self._pixel_size is not None:
-            return self._pixel_size
+            self._calc_cache["pixel_size"] = self._pixel_size
+            return self._calc_cache["pixel_size"]
         ureg = get_unit_registry()
         sw_mm = self.sensor_width.to("mm").magnitude
         sh_mm = self.sensor_height.to("mm").magnitude
@@ -117,7 +120,8 @@ class SmartTelescope(Telescope):
             width=self.width,
             height=self.height,
         )
-        return size_um * ureg.micrometer
+        self._calc_cache["pixel_size"] = size_um * ureg.micrometer
+        return self._calc_cache["pixel_size"]
 
     def dynamic_range(self) -> float | None:
         """
@@ -131,14 +135,19 @@ class SmartTelescope(Telescope):
         )
 
     def _zoom_divider(self):
+        if "zoom_divider" in self._calc_cache:
+            return self._calc_cache["zoom_divider"]
         sw = float(self.sensor_width.to("mm").magnitude)
         sh = float(self.sensor_height.to("mm").magnitude)
         diagonal = float(numpy.sqrt(sw**2 + sh**2))
         if diagonal == 0:
             # Unknown sensor size: report a non-finite divider so zoom becomes 0
             # instead of raising ZeroDivisionError.
-            return float("inf") * get_unit_registry().mm
-        return diagonal * get_unit_registry().mm
+            result = float("inf") * get_unit_registry().mm
+        else:
+            result = diagonal * get_unit_registry().mm
+        self._calc_cache["zoom_divider"] = result
+        return result
 
     def field_of_view(self, telescope, zoom, barlow_magnification):
         return self.field_of_view_height(telescope, zoom, barlow_magnification)

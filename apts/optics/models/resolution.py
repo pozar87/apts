@@ -53,9 +53,14 @@ class ResolutionMixIn:
             else None
         )
 
-        return optics_utils.calculate_sampling(
-            seeing, ray_limit_val, scale.magnitude
-        )
+        # Include the inputs in the key so callers that swap the pixel scale (or
+        # wavelength) still get a fresh result instead of a stale cache hit.
+        cache_key = f"sampling_{seeing}_{scale.magnitude}_{ray_limit_val}"
+        if cache_key not in self._cache:
+            self._cache[cache_key] = optics_utils.calculate_sampling(
+                seeing, ray_limit_val, scale.magnitude
+            )
+        return self._cache[cache_key]
 
     def sampling_status(self, seeing: float = 2.0) -> Optional[str]:
         """
@@ -64,12 +69,18 @@ class ResolutionMixIn:
         return self.sampling(seeing)
 
     def critical_focus_zone(self, wavelength: float = 550) -> Optional["Quantity"]:
+        cache_key = f"critical_focus_zone_{wavelength}"
+        if cache_key in self._cache:
+            return self._cache[cache_key]
+
         if not hasattr(self.telescope, "focal_ratio"):
+            self._cache[cache_key] = None
             return None
         # wavelength in nm
         fr = (self.telescope.focal_ratio() * self.effective_barlow()).magnitude
         cfz = optics_utils.calculate_critical_focus_zone(fr, wavelength)
-        return cfz * get_unit_registry().micrometer
+        self._cache[cache_key] = cfz * get_unit_registry().micrometer
+        return self._cache[cache_key]
 
     def dawes_limit(self) -> Optional["Quantity"]:
         """

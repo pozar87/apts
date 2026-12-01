@@ -23,22 +23,51 @@ class Equipment(EquipmentPlottingMixIn):
 
     def __init__(self):
         self.connection_garph = nx.DiGraph()
+        self._connected = False
+        self._paths_cache: dict[tuple, list] = {}
+        self._raw_data_cache: dict[str, pd.DataFrame] = {}
+        self._data_cache: dict[str, pd.DataFrame] = {}
+        # Monotonically increasing versions let downstream callers (e.g.
+        # Stargazer) invalidate their own caches when the equipment changes.
+        self.graph_version = 0
+        self.data_version = 0
         # Register standard input and outputs
         self.add_vertex(GraphConstants.SPACE_ID)
         self.add_vertex(GraphConstants.EYE_ID, node_type=OpticalType.VISUAL)
         self.add_vertex(GraphConstants.IMAGE_ID, node_type=OpticalType.IMAGE)
         self.register(NakedEye())
-        self._connected = False
 
-    def _get_paths(self, output_ids):
+    def _invalidate_caches(self) -> None:
+        """Drop everything derived from the current graph topology."""
+        self._connected = False
+        self._paths_cache.clear()
+        self._raw_data_cache.clear()
+        self._data_cache.clear()
+        self.graph_version += 1
+        self.data_version += 1
+
+    def _get_paths(self, output_ids: list[str] | tuple[str, ...] | str):
         """
         Find all unique optical paths to the given output IDs.
         """
+        if isinstance(output_ids, str):
+            cache_key = (output_ids,)
+            path_targets: list[str] | str = output_ids
+        else:
+            cache_key = tuple(output_ids)
+            path_targets = list(output_ids)
+
+        cached = self._paths_cache.get(cache_key)
+        if cached is not None:
+            return cached
+
         # Connect all outputs with inputs
         self._connect()
-        return find_unique_optical_paths(
-            self.connection_garph, GraphConstants.SPACE_ID, output_ids
+        paths = find_unique_optical_paths(
+            self.connection_garph, GraphConstants.SPACE_ID, path_targets
         )
+        self._paths_cache[cache_key] = paths
+        return paths
 
     def get_zooms(self, node_id) -> list[float]:
         """
@@ -74,7 +103,10 @@ class Equipment(EquipmentPlottingMixIn):
         for out_node_id, out_node_data in self.connection_garph.nodes(data=True):
             for in_node_id, in_node_data in self.connection_garph.nodes(data=True):
                 if can_connect_nodes(out_node_data, in_node_data):
-                    self.add_edge(out_node_id, in_node_id)
+                    # Add the derived edge directly: connecting is a read-only
+                    # operation and must not bump the graph/data versions or
+                    # invalidate caches that were just populated.
+                    self.connection_garph.add_edge(out_node_id, in_node_id)
 
         logger.debug(self.connection_garph)
         self._connected = True
@@ -90,6 +122,7 @@ class Equipment(EquipmentPlottingMixIn):
         """
         Add single node to graph. Return new vertex.
         """
+        self._invalidate_caches()
         logger.debug(f"Adding vertex {node_name}")
         self.connection_garph.add_node(node_name, label_dist=1.5)
         node = self.connection_garph.nodes[node_name]
@@ -140,10 +173,11 @@ class Equipment(EquipmentPlottingMixIn):
 
         if not self.connection_garph.has_edge(source_id, target_id):
             self.connection_garph.add_edge(source_id, target_id)
+            self._invalidate_caches()
 
     def register(self, optical_eqipment):
         """
         Register any optical equipment in a optical graph.
         """
-        self._connected = False
+        self._invalidate_caches()
         optical_eqipment.register(self)
