@@ -53,8 +53,11 @@ Fix:
 - `vectorized_geometric_compute(..., j2000=True)` precesses before use and
   discards precomputed J2000 direction cosines.
 - Switched the transit solver from GMST to **GAST**.
-- `Objects._vectorized_geometric_compute` passes `j2000=self.is_star_catalog`,
-  so date-specific solar-system coordinates are left untouched.
+- `Objects._vectorized_geometric_compute` passes `j2000=True` for every
+  subclass: star-catalog coordinates are J2000, while solar-system
+  `ra_hours`/`dec_degrees` come from `Skyfield`'s default `radec()` epoch
+  (ICRS/J2000), so both need the same single precession application. This is
+  not double-precession—the stored solar coordinates are not of-date.
 - Cost: NGC full-catalog compute stayed at ~0.024 s (13969 rows); overhead is
   sub-millisecond.
 
@@ -67,6 +70,17 @@ Measured after the fix (Skyfield apparent transit as reference):
 | M31 | 0.8 s | 0.02' |
 | M45 | 0.6 s | 0.01' |
 | M42 | 0.9 s | 0.16' |
+| Jupiter (SolarObjects) | 4.3 s (was ~87 s) | — |
+| Polaris (catalog path) | ~44 s residual | — |
+
+**Known limits**
+
+- `_precess_j2000_coordinates` applies precession+nutation but not annual
+  aberration. For ordinary stars this is ~1.3 s; near the pole it remains tens
+  of seconds (Polaris ~44 s in the catalog path). The scalar `calculate_transit`
+  uses full `.apparent()` and is accurate to ~1 s there.
+- `vectorized_geometric_imaging_duration`, the ecliptic-latitude mask, and
+  visibility gating still consume J2000 coordinates directly.
 
 **Verification**
 
@@ -74,12 +88,14 @@ Measured after the fix (Skyfield apparent transit as reference):
   `almanac.meridian_transits`: sub-second (Sirius) and < 5 s (Polaris).
 - New altitude test confirms the returned value is the apparent altitude and a
   local maximum.
-- New vectorized-catalog test cross-checks a `j2000=True` transit and altitude.
-- `pytest tests/unit` → 1206 passed (42 subtests).
+- New vectorized-catalog test cross-checks a `j2000=True` transit and altitude,
+  plus a near-pole (`Time.M` vs astrometric-of-date) coordinate test.
+- `pytest tests` → 1489 passed (42 subtests).
 - `ruff check .` → clean. `pyright` on the changed source files reports only a
   pre-existing `DatetimeIndex.to_pydatetime` typing error in
   `calculations.py` (whole-package pyright still reports 291 pre-existing
   errors elsewhere).
+- Fresh reviewer sub-agent verdict: **ACCEPT** (blocking: none).
 
 **Follow-ups / ideas**
 

@@ -175,7 +175,7 @@ def calculate_altitude_at_transit(
         # When an observer is available, evaluate the apparent (precessed,
         # nutated and refracted) altitude directly.  The analytic formula below
         # uses the catalog declination and is kept only as a fallback, since it
-        # ignores precession (~1 arcminute per 3 years from J2000).
+        # ignores precession (~1 arcminute per ~15 years from J2000).
         if observer_skyfield_obj is not None:
             alt, _, _ = (
                 observer_skyfield_obj.at(t)

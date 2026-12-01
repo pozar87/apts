@@ -117,6 +117,9 @@ def _precess_j2000_coordinates(ts, observer_date, ras, decs):
     Skyfield's precession+nutation matrix (ICRS -> true equator and equinox of
     date) is applied to all objects in a single vectorized matrix multiply, so
     the correction costs well under a millisecond for 14k-object catalogs.
+
+    Annual aberration is intentionally not applied here; it is worth ~1.3 s of
+    transit time for ordinary stars and tens of seconds near the celestial pole.
     """
     if len(ras) == 0:
         return ras, decs

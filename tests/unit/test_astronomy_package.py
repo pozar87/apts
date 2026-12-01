@@ -1,3 +1,4 @@
+import math
 import unittest
 from typing import cast
 
@@ -15,6 +16,7 @@ from apts.utils.astronomy import (
     vectorized_geometric_compute,
     vectorized_geometric_imaging_duration,
 )
+from apts.utils.astronomy.calculations import _precess_j2000_coordinates
 
 
 class TestAstronomyPackage(unittest.TestCase):
@@ -177,6 +179,28 @@ class TestAstronomyPackage(unittest.TestCase):
             .degrees
         )
         self.assertLess(abs(alts[0] - reference_alt), 0.5 / 60.0)
+
+    def test_precess_j2000_coordinates_matches_astrometric_of_date(self):
+        # Near the pole, an RA error is amplified by 1/cos(dec), so this guards
+        # the matrix application used by the catalog path.
+        ts = get_timescale()
+        eph = get_ephemeris()
+        t0 = ts.utc(2025, 3, 1, 0, 0, 0)
+        ra = np.array([2.5303])  # Polaris (J2000)
+        dec = np.array([89.2641])
+
+        ra_p, dec_p = _precess_j2000_coordinates(ts, t0, ra, dec)
+
+        star = Star(ra_hours=float(ra[0]), dec_degrees=float(dec[0]))
+        ra_ref, dec_ref, _ = eph["earth"].at(t0).observe(star).radec(epoch="date")
+        ra_arcsec = (
+            abs(ra_p[0] - ra_ref.hours)
+            * 15.0
+            * 3600.0
+            * math.cos(math.radians(dec_p[0]))
+        )
+        self.assertLess(ra_arcsec, 3.0)
+        self.assertLess(abs(dec_p[0] - dec_ref.degrees) * 3600.0, 3.0)
 
     def test_vectorized_geometric_imaging_duration(self):
         lat_deg = 52.2297

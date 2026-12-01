@@ -215,6 +215,9 @@ class Objects(VisibilityMixIn, AlmanacMixIn, ABC):
                 ]
             )
 
+        # Both catalog coordinates (Stars/Messier/NGC, J2000) and solar-system
+        # coordinates (stored from Skyfield's default `radec()` epoch, ICRS) are
+        # referred to J2000 axes, so both need precession to the observation date.
         return vectorized_geometric_compute(
             self.ts,
             self.place.lat_decimal,
@@ -232,5 +235,5 @@ class Objects(VisibilityMixIn, AlmanacMixIn, ABC):
             cd_sr=df["cos_dec_sin_ra"].values
             if "cos_dec_sin_ra" in df.columns
             else None,
-            j2000=getattr(self, "is_star_catalog", False),
+            j2000=True,
         )
