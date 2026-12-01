@@ -104,6 +104,9 @@ class Camera(OutputOpticalEquipment):
         return self._inputs[0][1] if self._inputs else None
 
     def pixel_size(self) -> Any:
+        if "pixel_size" in self._calc_cache:
+            return self._calc_cache["pixel_size"]
+
         from ...optics.calculations import calculate_pixel_size
 
         ureg = get_unit_registry()
@@ -121,7 +124,8 @@ class Camera(OutputOpticalEquipment):
             width=self.width,
             height=self.height,
         )
-        return size_um * ureg.micrometer
+        self._calc_cache["pixel_size"] = size_um * ureg.micrometer
+        return self._calc_cache["pixel_size"]
 
     def dynamic_range(self) -> float | None:
         """
@@ -134,6 +138,9 @@ class Camera(OutputOpticalEquipment):
         return calculate_dynamic_range(self.full_well, self.read_noise)
 
     def _zoom_divider(self):
+        if "zoom_divider" in self._calc_cache:
+            return self._calc_cache["zoom_divider"]
+
         from .calculations import calculate_sensor_diagonal
 
         sw_mm = self.sensor_width.to("mm").magnitude
@@ -144,8 +151,11 @@ class Camera(OutputOpticalEquipment):
             # finite magnification. Callers (zoom/FOV, the equipment exporter)
             # treat a non-finite result as "not applicable" instead of
             # dividing by zero.
-            return float("inf") * get_unit_registry().mm
-        return diagonal * get_unit_registry().mm
+            result = float("inf") * get_unit_registry().mm
+        else:
+            result = diagonal * get_unit_registry().mm
+        self._calc_cache["zoom_divider"] = result
+        return result
 
     def field_of_view_width(self, telescope, zoom, barlow_magnification):
         """

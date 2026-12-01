@@ -209,6 +209,41 @@ In `apts/config.py`, the `get_jovian_ephemeris_url()` function defaults to `jup3
 
 **Impact**: Reduces the default data footprint for Jovian moon calculations by over 87% (from 1.1GB to 138MB) while maintaining high-quality results for the period 1900–2100.
 
+### 9. Equipment Data Generation and Caching
+
+**Problem**: `Equipment.data()` rebuilt the optical graph, re-enumerated every path and recomputed ~25 derived values per path on every call. The per-path calculations repeatedly performed the same `pint` unit conversions for equipment shared by many paths (e.g. a telescope's focal ratio was recomputed for every camera/eyepiece combination), and repeated `data()` calls on an unchanged inventory did no caching at all.
+
+**Solution**: Three layers of caching, all invalidated together when the equipment graph changes:
+
+1. **Per-equipment memoization** (`OpticalEquipment._calc_cache`) for values that depend only on a single piece of equipment: focal ratio, Dawes/Rayleigh/limiting magnitude, useful magnification range, camera pixel size and zoom divider.
+2. **Per-path memoization** (`OpticalPath._cache`) for derived values such as FOV (width/height/diagonal), exit pupil, pixel scale, NPF rule, rule of 500, critical focus zone, sampling status, useful magnification, brightness and total mass. Parameterised values include their arguments in the cache key. `fov()`, `fov_width()`, `fov_height()` and `fov_diagonal()` share one computation where the output type defines them identically.
+3. **Per-instance result caching** on `Equipment`:
+   - `_paths_cache` – path lists keyed by the requested output IDs, shared by `data()` and `get_zooms()`.
+   - `_raw_data_cache` and `_data_cache` – generated/translated DataFrames keyed by the effective language. Callers receive a defensive copy.
+
+**Cache invalidation rules**:
+- `Equipment.register()`, `add_vertex()` and `add_edge()` call `_invalidate_caches()`, which drops all derived caches, sets `_connected = False` and increments both version counters.
+- `_connect()` adds its derived edges directly to the graph and therefore does **not** invalidate or bump versions: a read-only `data()` call leaves the cache valid.
+- `Equipment.graph_version` and `Equipment.data_version` are public, monotonically increasing integers. Downstream callers (e.g. Stargazer) can store them alongside their own cached data and recompute when they change.
+
+**Benchmark** (`scripts/benchmark_equipment_data.py`, inventory = N telescopes × N cameras × M eyepieces, all mutually compatible; Python 3.14 on Apple silicon):
+
+| inventory | rows | cold `data()` before | cold `data()` after | improvement | repeated `data()` |
+|-----------|-----:|---------------------:|--------------------:|------------:|------------------:|
+| 1 × 1 × 1 | 3 | 8.7 ms | 4.0 ms | 54% | ~0.0 ms |
+| 3 × 3 × 2 | 16 | 13.7 ms | 8.4 ms | 39% | ~0.0 ms |
+| 5 × 5 × 3 | 41 | 34.4 ms | 18.8 ms | 45% | ~0.0 ms |
+| 8 × 8 × 4 | 97 | 80.8 ms | 41.7 ms | 48% | ~0.0 ms |
+
+The generated DataFrames are byte-for-byte identical to the baseline (same columns, dtypes, values and row order), including non-English labels. Regression tests live in `tests/equipment/test_equipment_data_cache.py`.
+
+Run the benchmark with:
+
+```bash
+python scripts/benchmark_equipment_data.py          # timing table
+python scripts/benchmark_equipment_data.py --profile  # cProfile hot spots
+```
+
 ## Performance Analysis Results
 
 ### Cache Performance Analysis

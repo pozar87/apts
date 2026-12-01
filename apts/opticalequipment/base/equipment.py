@@ -62,6 +62,10 @@ class OpticalEquipment:
             raise ValueError("focal_length cannot be NaN")
         self._id = str(uuid.uuid4())
         self._type = OpticalType.OPTICAL
+        # Memoizes pure, equipment-only derived values (focal ratio, pixel size,
+        # limiting magnitude, ...). Equipment specs are effectively immutable
+        # after construction, so these can be reused across optical paths.
+        self._calc_cache: dict[str, Any] = {}
 
         self.focal_length = cast(Any, focal_length * get_unit_registry().mm)
         self.vendor = vendor
