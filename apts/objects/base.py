@@ -232,4 +232,5 @@ class Objects(VisibilityMixIn, AlmanacMixIn, ABC):
             cd_sr=df["cos_dec_sin_ra"].values
             if "cos_dec_sin_ra" in df.columns
             else None,
+            j2000=getattr(self, "is_star_catalog", False),
         )

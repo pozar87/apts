@@ -4,8 +4,10 @@ from typing import cast
 import numpy as np
 import pandas as pd
 import pytz
+from skyfield import almanac
+from skyfield.api import Star, wgs84
 
-from apts.cache import get_timescale
+from apts.cache import get_ephemeris, get_timescale
 from apts.utils.astronomy import (
     calculate_refraction,
     vectorized_angular_separation,
@@ -126,6 +128,55 @@ class TestAstronomyPackage(unittest.TestCase):
         self.assertEqual(len(sets), 1)
         self.assertIsNotNone(transits[0])
         self.assertGreater(alts[0], 0.0)
+
+    def test_vectorized_geometric_compute_j2000_precession(self):
+        # Catalog RA/Dec are J2000.  Comparing them directly with sidereal time
+        # made Sirius transit ~68 s early in 2025; j2000=True precesses and
+        # nutates the coordinates to the observation date first.
+        ts = get_timescale()
+        eph = get_ephemeris()
+        lat_deg = 52.2297
+        lon_decimal = 21.0122
+        local_timezone = pytz.timezone("Europe/Warsaw")
+        observer_date = ts.utc(2025, 3, 1, 20, 0, 0)
+
+        ra_hours = 6.7525  # Sirius (J2000)
+        dec_degrees = -16.7161
+        transits, alts, _, _ = vectorized_geometric_compute(
+            ts,
+            lat_deg,
+            lon_decimal,
+            local_timezone,
+            observer_date,
+            np.array([ra_hours]),
+            np.array([dec_degrees]),
+            np.array([True]),
+            df_len=1,
+            j2000=True,
+        )
+
+        star = Star(ra_hours=ra_hours, dec_degrees=dec_degrees)
+        location = wgs84.latlon(lat_deg, lon_decimal)
+        f = almanac.meridian_transits(eph, star, location)
+        t, y = almanac.find_discrete(ts.utc(2025, 2, 28), ts.utc(2025, 3, 3), f)
+        uppers = [ti.utc_datetime() for ti, yi in zip(t, y) if yi == 1]
+        reference = min(
+            uppers,
+            key=lambda x: abs((x - observer_date.utc_datetime()).total_seconds()),
+        )
+
+        transit_utc = transits[0].astimezone(pytz.UTC)
+        self.assertLess(abs((transit_utc - reference).total_seconds()), 2.0)
+
+        observer = eph["earth"] + location
+        reference_alt = (
+            observer.at(ts.utc(reference))
+            .observe(star)
+            .apparent()
+            .altaz(temperature_C=10.0, pressure_mbar=1013.25)[0]
+            .degrees
+        )
+        self.assertLess(abs(alts[0] - reference_alt), 0.5 / 60.0)
 
     def test_vectorized_geometric_imaging_duration(self):
         lat_deg = 52.2297
