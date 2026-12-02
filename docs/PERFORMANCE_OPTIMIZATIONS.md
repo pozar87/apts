@@ -244,6 +244,29 @@ python scripts/benchmark_equipment_data.py          # timing table
 python scripts/benchmark_equipment_data.py --profile  # cProfile hot spots
 ```
 
+### 10. NGC Visible-Object Restoration
+
+**Problem**: `NGC.get_visible()` restores Skyfield `Star` objects and Pint `Quantity` values only for the visible subset. Assigning the resulting lists through `DataFrame.loc` made pandas attempt a float coercion for every element before falling back to object dtype. This produced thousands of per-quantity `__float__` calls on every cold restoration, and a smaller but repeated cost on warm calls while detecting which rows still needed restoration (two scalar `.at` lookups per visible row).
+
+**Solution**:
+- Build object-dtype NumPy arrays element-by-element before assigning restored values, so pandas stores the `Star`/`Quantity` objects directly instead of attempting (and failing) a numeric conversion.
+- Select the visible rows once and detect missing Skyfield objects with a vectorized null check; only the cheap `hasattr(..., "magnitude")` test remains element-wise.
+
+**Benchmark** (`scripts/benchmark_ngc_visibility.py`, 1,936 visible NGC objects, Pint registry warmed, Python 3.14 on Apple silicon):
+
+| call | before | after | improvement |
+|------|-------:|------:|------------:|
+| first call (cold restoration) | 100.2 ms | 48.6 ms | 51% |
+| subsequent call (warm) | 16.0 ms | 11.0 ms | 31% |
+
+Before numbers were measured with the same script on `master` on the same machine and catalog. The timer covers the whole `get_visible()` call (visibility filtering plus restoration), not restoration alone. The returned DataFrame still contains the same `Star`/`Quantity` objects (same values and dtypes); only the assignment path changed.
+
+Run the benchmark with:
+
+```bash
+python scripts/benchmark_ngc_visibility.py
+```
+
 ## Performance Analysis Results
 
 ### Cache Performance Analysis

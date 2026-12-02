@@ -100,6 +100,19 @@ pyright
 pytest tests/unit/test_observation.py -v
 ```
 
+## Contribution Workflow
+
+APTS is hosted on GitHub. The `gh` CLI is installed and authenticated for `pozar87/apts`, so use it directly instead of falling back to manual web steps.
+
+1. Search for an existing issue first: `gh issue list --state all --search "<topic>"`.
+2. Create one for non-trivial work: `gh issue create --title "..." --body-file <file>`.
+3. Branch from `master`: `feature/<iid>-short-desc` or `fix/<iid>-short-desc`.
+4. Commit with the issue number in the message body, push the branch, and open a PR targeting `master` with `Closes #<iid>` in the description.
+5. Run `ruff check .`, `pyright`, and `pytest`; then wait for CI with `gh pr checks <number> --watch`.
+6. After review and green CI, merge with `gh pr merge <number> --squash --delete-branch`.
+
+`glab` is only needed for GitLab-hosted repositories such as Stargazer Earth, not for this repository.
+
 ## Remember
 
 - Always run `pybabel compile` after editing `.po` files.
