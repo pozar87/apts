@@ -1,4 +1,6 @@
+import math
 import unittest
+from decimal import Decimal
 
 import numpy as np
 import pandas as pd
@@ -34,11 +36,25 @@ class TestDecdeg2Dms(unittest.TestCase):
         self.assertAlmostEqual(mnt, 30.0)
         self.assertAlmostEqual(sec, 0.0)
 
+    def test_negative_sub_degree_value_keeps_negative_zero(self):
+        # -0.5 degrees is -0°30'; the sign is carried by -0.0.
+        deg, mnt, sec = decdeg2dms(-0.5)
+        self.assertLess(math.copysign(1.0, deg), 0.0)
+        self.assertAlmostEqual(mnt, 30.0)
+        self.assertAlmostEqual(sec, 0.0)
+
     def test_pretty_positive(self):
         self.assertEqual(decdeg2dms(12.5, pretty=True), "12°30'0\"")
 
     def test_pretty_negative(self):
         self.assertEqual(decdeg2dms(-1.5, pretty=True), "-1°30'0\"")
+
+    def test_pretty_negative_sub_degree(self):
+        self.assertEqual(decdeg2dms(-0.5, pretty=True), "-0°30'0\"")
+
+    def test_pretty_rounds_to_nearest_arcsecond(self):
+        self.assertEqual(decdeg2dms(-12.9999999999, pretty=True), "-13°0'0\"")
+        self.assertEqual(decdeg2dms(0.9999999999, pretty=True), "1°0'0\"")
 
     def test_pandas_series_uses_first_value(self):
         values = pd.Series([12.5, 45.25])
@@ -48,7 +64,18 @@ class TestDecdeg2Dms(unittest.TestCase):
         self.assertAlmostEqual(sec, 0.0)
 
     def test_round_trip(self):
-        for value in (0.0, 12.5, 45.50833333333333, -1.5, -45.50833333333333):
+        for value in (
+            0.0,
+            0.5,
+            0.9999,
+            12.5,
+            45.50833333333333,
+            -0.25,
+            -0.5,
+            -0.9999,
+            -1.5,
+            -45.50833333333333,
+        ):
             with self.subTest(value=value):
                 self.assertAlmostEqual(dms2decdeg(decdeg2dms(value)), value)
 
@@ -65,6 +92,18 @@ class TestDms2Decdeg(unittest.TestCase):
     def test_negative_components_with_zero_degrees(self):
         self.assertAlmostEqual(dms2decdeg((0, -30, 0)), -0.5)
         self.assertAlmostEqual(dms2decdeg((0, 0, -30)), -30 / 3600)
+
+    def test_negative_zero_degrees_preserves_sign(self):
+        self.assertAlmostEqual(dms2decdeg((-0.0, 30, 0)), -0.5)
+        self.assertAlmostEqual(dms2decdeg((-0.0, 0, 30)), -30 / 3600)
+
+    def test_mixed_sign_components_use_sign_magnitude(self):
+        self.assertAlmostEqual(dms2decdeg((1, -30, 0)), -1.5)
+        self.assertAlmostEqual(dms2decdeg((-1, -30, 0)), -1.5)
+
+    def test_decimal_components(self):
+        result = dms2decdeg((Decimal("-1"), Decimal("30"), Decimal("0")))
+        self.assertAlmostEqual(float(result), -1.5)
 
     def test_zero(self):
         self.assertEqual(dms2decdeg((0, 0, 0)), 0.0)
@@ -97,7 +136,6 @@ class TestParseRaToHours(unittest.TestCase):
         result = parse_ra_to_hours(series)
 
         self.assertIsInstance(result, pd.Series)
-        assert isinstance(result, pd.Series)
         self.assertListEqual(list(result.index), ["a", "b", "c", "d", "e"])
         self.assertAlmostEqual(result["a"], 12.0)
         self.assertTrue(np.isnan(result["b"]))
@@ -109,7 +147,7 @@ class TestParseRaToHours(unittest.TestCase):
         series = pd.Series([np.nan, "06:00:00"])
         result = parse_ra_to_hours(series)
 
-        assert isinstance(result, pd.Series)
+        self.assertIsInstance(result, pd.Series)
         self.assertTrue(np.isnan(result.iloc[0]))
         self.assertAlmostEqual(result.iloc[1], 6.0)
 
@@ -117,7 +155,6 @@ class TestParseRaToHours(unittest.TestCase):
         result = parse_ra_to_hours(pd.Series([], dtype="object"))
 
         self.assertIsInstance(result, pd.Series)
-        assert isinstance(result, pd.Series)
         self.assertTrue(result.empty)
 
 
@@ -152,7 +189,6 @@ class TestParseDecToDegrees(unittest.TestCase):
         result = parse_dec_to_degrees(series)
 
         self.assertIsInstance(result, pd.Series)
-        assert isinstance(result, pd.Series)
         self.assertListEqual(list(result.index), ["a", "b", "c", "d", "e"])
         self.assertAlmostEqual(result["a"], 12.5)
         self.assertTrue(np.isnan(result["b"]))
@@ -164,7 +200,7 @@ class TestParseDecToDegrees(unittest.TestCase):
         series = pd.Series([5.0, -2.5])
         result = parse_dec_to_degrees(series)
 
-        assert isinstance(result, pd.Series)
+        self.assertIsInstance(result, pd.Series)
         self.assertAlmostEqual(result.iloc[0], 5.0)
         self.assertAlmostEqual(result.iloc[1], -2.5)
 
@@ -172,5 +208,4 @@ class TestParseDecToDegrees(unittest.TestCase):
         result = parse_dec_to_degrees(pd.Series([], dtype="object"))
 
         self.assertIsInstance(result, pd.Series)
-        assert isinstance(result, pd.Series)
         self.assertTrue(result.empty)
