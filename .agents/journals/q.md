@@ -14,3 +14,9 @@
   boundaries); tests must not expect extrema at t0/t1.
 - `ruff format --check .` currently fails on many pre-existing files. Format only
   the files you touch instead of reformatting the whole repository.
+- Zed's pyright still analyzes open files under `tests/` even though `pyproject.toml`
+  excludes `tests/**`. To reproduce its diagnostics, run pyright with a temporary
+  config whose `include` lists the test file(s); the default `pyright` run cannot.
+- Keep unions out of arithmetic: `float()`-coerce `Decimal | float` components
+  before combining them, and use `@overload` for parsers that accept either `str`
+  or `pd.Series` so tests get precise return types (`float | None` vs `pd.Series`).

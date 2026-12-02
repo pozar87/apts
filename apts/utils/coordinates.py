@@ -1,6 +1,10 @@
+import math
+from decimal import Decimal
 from typing import Any, Literal, Tuple, Union, cast, overload
 
 import pandas as pd
+
+Numeric = Union[float, Decimal]
 
 
 @overload
@@ -35,10 +39,10 @@ def decdeg2dms(dd: Any, pretty: bool = False) -> Union[str, Tuple[float, float, 
     mnt, sec = divmod(abs(dd_val) * 3600, 60)
     deg, mnt = divmod(mnt, 60)
     deg *= sign
-    return deg, mnt, sec
+    return float(deg), float(mnt), float(sec)
 
 
-def dms2decdeg(dms: Tuple[float, float, float]) -> float:
+def dms2decdeg(dms: Tuple[Numeric, Numeric, Numeric]) -> float:
     """Convert a sign-magnitude DMS tuple to decimal degrees.
 
     The sign of any component applies to the whole value, so both
@@ -47,13 +51,18 @@ def dms2decdeg(dms: Tuple[float, float, float]) -> float:
     ``(-0.0, 30, 0)`` is ``-0.5`` degrees.
     """
     deg, mnt, sec = dms
-    # ``deg < 0`` is False for -0.0, so fall back to the string form to keep
-    # the sign of sub-degree values. This also handles Decimal components.
-    negative = deg < 0 or mnt < 0 or sec < 0 or str(deg).startswith("-")
+    deg_f, mnt_f, sec_f = float(deg), float(mnt), float(sec)
+    # ``deg_f < 0`` is False for -0.0, so use copysign to keep the sign of
+    # sub-degree values. The sign of any component applies to the whole value.
+    negative = mnt_f < 0 or sec_f < 0 or math.copysign(1.0, deg_f) < 0
     sign = -1 if negative else 1
-    return sign * (abs(deg) + abs(mnt) / 60 + abs(sec) / 3600)
+    return sign * (abs(deg_f) + abs(mnt_f) / 60 + abs(sec_f) / 3600)
 
 
+@overload
+def parse_ra_to_hours(ra: str) -> Union[float, None]: ...
+@overload
+def parse_ra_to_hours(ra: pd.Series) -> pd.Series: ...
 def parse_ra_to_hours(ra: Union[str, pd.Series]) -> Union[float, pd.Series, None]:
     """
     Parse RA in 'HH:MM:SS' format to decimal hours.
@@ -92,6 +101,10 @@ def parse_ra_to_hours(ra: Union[str, pd.Series]) -> Union[float, pd.Series, None
     return None
 
 
+@overload
+def parse_dec_to_degrees(dec: str) -> Union[float, None]: ...
+@overload
+def parse_dec_to_degrees(dec: pd.Series) -> pd.Series: ...
 def parse_dec_to_degrees(dec: Union[str, pd.Series]) -> Union[float, pd.Series, None]:
     """
     Parse Dec in '+/-DD:MM:SS' format to decimal degrees.

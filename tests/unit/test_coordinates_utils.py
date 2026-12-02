@@ -1,6 +1,7 @@
 import math
 import unittest
 from decimal import Decimal
+from typing import cast
 
 import numpy as np
 import pandas as pd
@@ -11,6 +12,11 @@ from apts.utils.coordinates import (
     parse_dec_to_degrees,
     parse_ra_to_hours,
 )
+
+
+def _require_float(value: float | None) -> float:
+    assert value is not None
+    return value
 
 
 class TestDecdeg2Dms(unittest.TestCase):
@@ -103,7 +109,7 @@ class TestDms2Decdeg(unittest.TestCase):
 
     def test_decimal_components(self):
         result = dms2decdeg((Decimal("-1"), Decimal("30"), Decimal("0")))
-        self.assertAlmostEqual(float(result), -1.5)
+        self.assertAlmostEqual(result, -1.5)
 
     def test_zero(self):
         self.assertEqual(dms2decdeg((0, 0, 0)), 0.0)
@@ -111,17 +117,17 @@ class TestDms2Decdeg(unittest.TestCase):
 
 class TestParseRaToHours(unittest.TestCase):
     def test_full_sexagesimal(self):
-        self.assertAlmostEqual(parse_ra_to_hours("12:30:00"), 12.5)
+        self.assertAlmostEqual(_require_float(parse_ra_to_hours("12:30:00")), 12.5)
 
     def test_hours_and_minutes_only(self):
-        self.assertAlmostEqual(parse_ra_to_hours("12:30"), 12.5)
+        self.assertAlmostEqual(_require_float(parse_ra_to_hours("12:30")), 12.5)
 
     def test_hours_only(self):
-        self.assertAlmostEqual(parse_ra_to_hours("12"), 12.0)
+        self.assertAlmostEqual(_require_float(parse_ra_to_hours("12")), 12.0)
 
     def test_with_seconds(self):
         expected = 1 + 2 / 60 + 3 / 3600
-        self.assertAlmostEqual(parse_ra_to_hours("01:02:03"), expected)
+        self.assertAlmostEqual(_require_float(parse_ra_to_hours("01:02:03")), expected)
 
     def test_invalid_values_return_none(self):
         self.assertIsNone(parse_ra_to_hours("not-a-coordinate"))
@@ -137,10 +143,10 @@ class TestParseRaToHours(unittest.TestCase):
 
         self.assertIsInstance(result, pd.Series)
         self.assertListEqual(list(result.index), ["a", "b", "c", "d", "e"])
-        self.assertAlmostEqual(result["a"], 12.0)
+        self.assertAlmostEqual(cast(float, result["a"]), 12.0)
         self.assertTrue(np.isnan(result["b"]))
         self.assertTrue(np.isnan(result["c"]))
-        self.assertAlmostEqual(result["d"], 1 + 2 / 60 + 3 / 3600)
+        self.assertAlmostEqual(cast(float, result["d"]), 1 + 2 / 60 + 3 / 3600)
         self.assertTrue(np.isnan(result["e"]))
 
     def test_series_with_nan(self):
@@ -149,7 +155,7 @@ class TestParseRaToHours(unittest.TestCase):
 
         self.assertIsInstance(result, pd.Series)
         self.assertTrue(np.isnan(result.iloc[0]))
-        self.assertAlmostEqual(result.iloc[1], 6.0)
+        self.assertAlmostEqual(cast(float, result.iloc[1]), 6.0)
 
     def test_empty_series(self):
         result = parse_ra_to_hours(pd.Series([], dtype="object"))
@@ -160,21 +166,23 @@ class TestParseRaToHours(unittest.TestCase):
 
 class TestParseDecToDegrees(unittest.TestCase):
     def test_positive_sexagesimal(self):
-        self.assertAlmostEqual(parse_dec_to_degrees("+12:30:00"), 12.5)
+        self.assertAlmostEqual(_require_float(parse_dec_to_degrees("+12:30:00")), 12.5)
 
     def test_negative_sexagesimal(self):
-        self.assertAlmostEqual(parse_dec_to_degrees("-12:30:00"), -12.5)
+        self.assertAlmostEqual(_require_float(parse_dec_to_degrees("-12:30:00")), -12.5)
 
     def test_without_explicit_sign(self):
-        self.assertAlmostEqual(parse_dec_to_degrees("12:30:00"), 12.5)
+        self.assertAlmostEqual(_require_float(parse_dec_to_degrees("12:30:00")), 12.5)
 
     def test_degrees_only(self):
-        self.assertAlmostEqual(parse_dec_to_degrees("+5"), 5.0)
-        self.assertAlmostEqual(parse_dec_to_degrees("-5:30"), -5.5)
+        self.assertAlmostEqual(_require_float(parse_dec_to_degrees("+5")), 5.0)
+        self.assertAlmostEqual(_require_float(parse_dec_to_degrees("-5:30")), -5.5)
 
     def test_with_seconds(self):
         expected = -(1 + 2 / 60 + 3 / 3600)
-        self.assertAlmostEqual(parse_dec_to_degrees("-01:02:03"), expected)
+        self.assertAlmostEqual(
+            _require_float(parse_dec_to_degrees("-01:02:03")), expected
+        )
 
     def test_invalid_values_return_none(self):
         self.assertIsNone(parse_dec_to_degrees("not-a-coordinate"))
@@ -190,10 +198,10 @@ class TestParseDecToDegrees(unittest.TestCase):
 
         self.assertIsInstance(result, pd.Series)
         self.assertListEqual(list(result.index), ["a", "b", "c", "d", "e"])
-        self.assertAlmostEqual(result["a"], 12.5)
+        self.assertAlmostEqual(cast(float, result["a"]), 12.5)
         self.assertTrue(np.isnan(result["b"]))
         self.assertTrue(np.isnan(result["c"]))
-        self.assertAlmostEqual(result["d"], -(1 + 2 / 60 + 3 / 3600))
+        self.assertAlmostEqual(cast(float, result["d"]), -(1 + 2 / 60 + 3 / 3600))
         self.assertTrue(np.isnan(result["e"]))
 
     def test_series_with_numeric_values(self):
@@ -201,8 +209,8 @@ class TestParseDecToDegrees(unittest.TestCase):
         result = parse_dec_to_degrees(series)
 
         self.assertIsInstance(result, pd.Series)
-        self.assertAlmostEqual(result.iloc[0], 5.0)
-        self.assertAlmostEqual(result.iloc[1], -2.5)
+        self.assertAlmostEqual(cast(float, result.iloc[0]), 5.0)
+        self.assertAlmostEqual(cast(float, result.iloc[1]), -2.5)
 
     def test_empty_series(self):
         result = parse_dec_to_degrees(pd.Series([], dtype="object"))
