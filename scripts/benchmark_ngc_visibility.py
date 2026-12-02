@@ -3,6 +3,10 @@
 Run with the repository root as the working directory:
 
     python scripts/benchmark_ngc_visibility.py
+
+Run the same command on ``master`` (or in a worktree) to reproduce the
+"before" numbers reported in docs/PERFORMANCE_OPTIMIZATIONS.md. The timer
+covers the whole ``get_visible()`` call, not restoration in isolation.
 """
 
 import os
