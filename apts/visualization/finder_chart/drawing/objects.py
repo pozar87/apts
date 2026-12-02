@@ -1,6 +1,6 @@
 from typing import TYPE_CHECKING
 
-import matplotlib.pyplot as plt
+from matplotlib.axes import Axes
 
 from ..calculations import _get_event_moon_phase_frac
 from ..renderers import _draw_moon_phase, _draw_sun_disk
@@ -10,7 +10,7 @@ if TYPE_CHECKING:
 
 
 def _draw_single_object(
-    ax: plt.Axes,
+    ax: Axes,
     name: str,
     az: float,
     alt: float,
@@ -67,7 +67,7 @@ def _draw_single_object(
 
 
 def _plot_primary_event_objects(
-    ax: plt.Axes,
+    ax: Axes,
     event_obj: "Event",
     p1_pos: tuple[float, float],
     p2_pos: tuple[float, float] | None,

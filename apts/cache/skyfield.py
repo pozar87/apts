@@ -1,7 +1,8 @@
+import copy
 import functools
 import logging
-import copy
 from typing import Any, cast
+
 from skyfield.api import load
 
 from .. import data_loader
@@ -11,8 +12,9 @@ logger = logging.getLogger(__name__)
 
 STATIONS_URL = "https://celestrak.org/NORAD/elements/gp.php?GROUP=stations&FORMAT=tle"
 
+
 @functools.lru_cache(maxsize=None)
-def get_timescale():
+def get_timescale() -> Any:
     """
     Returns a cached timescale object.
     """
@@ -20,7 +22,7 @@ def get_timescale():
 
 
 @functools.lru_cache(maxsize=None)
-def get_ephemeris():
+def get_ephemeris() -> Any:
     """
     Returns an ephemeris object, loading from a URL or local file.
     This ensures that the file is downloaded if not present.
@@ -30,7 +32,7 @@ def get_ephemeris():
 
 
 @functools.lru_cache(maxsize=None)
-def get_jovian_ephemeris():
+def get_jovian_ephemeris() -> Any:
     """
     Returns a merged ephemeris containing both planetary and Jovian satellite data.
     """

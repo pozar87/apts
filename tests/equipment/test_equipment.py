@@ -20,7 +20,6 @@ from apts.opticalequipment import (
 from apts.opticalequipment.telescope import TelescopeType
 from apts.units import ureg
 from apts.utils import ConnectionType, Gender
-
 from tests import setup_equipment
 
 
@@ -29,18 +28,18 @@ def test_equipment_data_components_column():
     t = Telescope(150, 750, vendor="TestTelescope")
     b = Barlow(2, vendor="TestBarlow")
     ey = Eyepiece(10, vendor="TestEyepiece")
-    
+
     e.register(t)
     e.register(b)
     e.register(ey)
-    
+
     data = e.data()
-    
+
     # Filter for the path with all three components
     # Elements should be 3
     # Components should be [t, b, ey]
     full_path_row = data[data[EquipmentTableLabels.ELEMENTS] == 3].iloc[0]
-    
+
     assert full_path_row[EquipmentTableLabels.ELEMENTS] == 3
     components = full_path_row[EquipmentTableLabels.COMPONENTS]
     assert isinstance(components, list)
@@ -300,8 +299,10 @@ def test_binoculars_registration_and_graph():
     bino_internal_id = bino.id()  # The ID of the equipment itself
     for _, data in eq.connection_garph.nodes(data=True):
         node_name = data.get(NodeLabels.NAME)  # Use NodeLabels directly
-        if node_name.startswith(bino_internal_id + "_") and (
-            node_name.endswith("_IN") or node_name.endswith("_OUT")
+        if (
+            node_name is not None
+            and node_name.startswith(bino_internal_id + "_")
+            and (node_name.endswith("_IN") or node_name.endswith("_OUT"))
         ):
             pytest.fail(
                 f"Binoculars created an unexpected connection node: {node_name}"
@@ -423,7 +424,9 @@ def test_telescope_to_camera_direct_t2():
 
     # Telescope with T2 output
     # Parameters: aperture, focal_length, vendor="unknown telescope"
-    tele = Telescope(150, 750, vendor="TestScopeT2", outputs=[(ConnectionType.T2, Gender.MALE)])
+    tele = Telescope(
+        150, 750, vendor="TestScopeT2", outputs=[(ConnectionType.T2, Gender.MALE)]
+    )
     # Camera defaults to T2 connection
     # Parameters: chip_w, chip_h, pixel_w, pixel_h, vendor="unknown camera"
     cam = Camera(22.2, 14.8, 4, 4, vendor="TestCamT2")
@@ -580,7 +583,10 @@ def test_telescope_std_barlow_t2_camera_variation():
     tele = Telescope(100, 500, vendor="ScopeStdOut")  # Default F_1_25 output
     barlow = Barlow(
         magnification=1.5,
-        outputs=[(ConnectionType.T2, Gender.MALE), ConnectionType.F_1_25],  # Standard input
+        outputs=[
+            (ConnectionType.T2, Gender.MALE),
+            ConnectionType.F_1_25,
+        ],  # Standard input
         vendor="BarlowT2Var",
     )
     cam = Camera(10, 10, 5, 5, vendor="CamT2Var")  # T2 input
@@ -660,9 +666,7 @@ def test_connection_specificity_tele_no_t2_to_t2_camera():
     # from apts.opticalequipment import Telescope, Camera # Already imported
 
     # Telescope with F_1_25 output by default
-    tele_no_t2 = Telescope(
-        80, 400, vendor="TeleNoT2", outputs=[ConnectionType.F_1_25]
-    )
+    tele_no_t2 = Telescope(80, 400, vendor="TeleNoT2", outputs=[ConnectionType.F_1_25])
     # Camera with only T2 input (default)
     cam_t2_only = Camera(10, 10, 5, 5, vendor="CamOnlyT2")
 
@@ -738,8 +742,11 @@ def test_camera_path_brightness_is_nan():
     eq = Equipment()  # Use Equipment class
     # Telescope with T2 output
     scope_t2 = Telescope(
-        aperture=80, focal_length=400, vendor="TestScopeT2"
-    , outputs=[(ConnectionType.T2, Gender.MALE)])
+        aperture=80,
+        focal_length=400,
+        vendor="TestScopeT2",
+        outputs=[(ConnectionType.T2, Gender.MALE)],
+    )
     # Camera with T2 input (default)
     cam = Camera(
         sensor_width=22.2,
@@ -983,7 +990,7 @@ def test_plot_connection_graph_global_light(mock_nx_draw, mock_get_global_dark_m
 def test_plot_connection_graph_svg_override_dark(mock_plot_connection_graph):
     eq = Equipment()
     mock_plot_instance = MagicMock()
-    mock_plot_instance._repr_svg_.return_value = ("<svg_output_string>")
+    mock_plot_instance._repr_svg_.return_value = "<svg_output_string>"
     mock_plot_connection_graph.return_value = mock_plot_instance
 
     eq.plot_connection_graph_svg(dark_mode_override=True)
@@ -1034,7 +1041,12 @@ def test_flipped_view_with_camera():
     # Refractor with camera (no diagonal) is flipped horizontally and vertically
     e = Equipment()
     e.register(
-        Telescope(150, 750, telescope_type=TelescopeType.REFRACTOR, outputs=[(ConnectionType.T2, Gender.MALE)])
+        Telescope(
+            150,
+            750,
+            telescope_type=TelescopeType.REFRACTOR,
+            outputs=[(ConnectionType.T2, Gender.MALE)],
+        )
     )
     e.register(Camera(10, 10, 1, 1))
     df = e.data()
@@ -1058,8 +1070,11 @@ def test_flipped_view_with_camera():
     e = Equipment()
     e.register(
         Telescope(
-            150, 750, telescope_type=TelescopeType.NEWTONIAN_REFLECTOR
-        , outputs=[(ConnectionType.T2, Gender.MALE)])
+            150,
+            750,
+            telescope_type=TelescopeType.NEWTONIAN_REFLECTOR,
+            outputs=[(ConnectionType.T2, Gender.MALE)],
+        )
     )
     e.register(Camera(10, 10, 1, 1))
     df = e.data()
@@ -1073,7 +1088,7 @@ def test_flipped_view_with_camera():
 def test_plot_connection_graph_svg_override_light(mock_plot_connection_graph):
     eq = Equipment()
     mock_plot_instance = MagicMock()
-    mock_plot_instance._repr_svg_.return_value = ("<svg_output_string>")
+    mock_plot_instance._repr_svg_.return_value = "<svg_output_string>"
     mock_plot_connection_graph.return_value = mock_plot_instance
 
     eq.plot_connection_graph_svg(dark_mode_override=False)
@@ -1087,7 +1102,7 @@ def test_plot_connection_graph_svg_override_light(mock_plot_connection_graph):
 def test_plot_connection_graph_svg_override_none(mock_plot_connection_graph):
     eq = Equipment()
     mock_plot_instance = MagicMock()
-    mock_plot_instance._repr_svg_.return_value = ("<svg_output_string>")
+    mock_plot_instance._repr_svg_.return_value = "<svg_output_string>"
     mock_plot_connection_graph.return_value = mock_plot_instance
 
     eq.plot_connection_graph_svg(dark_mode_override=None)
@@ -1101,7 +1116,7 @@ def test_plot_connection_graph_svg_override_none(mock_plot_connection_graph):
 def test_plot_connection_graph_svg_no_override(mock_plot_connection_graph):
     eq = Equipment()
     mock_plot_instance = MagicMock()
-    mock_plot_instance._repr_svg_.return_value = ("<svg_output_string>")
+    mock_plot_instance._repr_svg_.return_value = "<svg_output_string>"
     mock_plot_connection_graph.return_value = mock_plot_instance
 
     eq.plot_connection_graph_svg()  # Call without dark_mode_override

@@ -137,7 +137,7 @@ class Camera(OutputOpticalEquipment):
 
         return calculate_dynamic_range(self.full_well, self.read_noise)
 
-    def _zoom_divider(self):
+    def _zoom_divider(self) -> Any:
         if "zoom_divider" in self._calc_cache:
             return self._calc_cache["zoom_divider"]
 
@@ -186,9 +186,7 @@ class Camera(OutputOpticalEquipment):
         sw_mm = self.sensor_width.to("mm").magnitude
         sh_mm = self.sensor_height.to("mm").magnitude
         f_mm = telescope.focal_length.to("mm").magnitude
-        return calculate_camera_fov_diagonal(
-            sw_mm, sh_mm, f_mm, barlow_magnification
-        )
+        return calculate_camera_fov_diagonal(sw_mm, sh_mm, f_mm, barlow_magnification)
 
     def field_of_view(self, telescope, zoom, barlow_magnification):
         return self.field_of_view_height(telescope, zoom, barlow_magnification)
@@ -204,6 +202,4 @@ class Camera(OutputOpticalEquipment):
         return False
 
     def __str__(self):
-        return (
-            f"{self.vendor} {self.sensor_width.magnitude}x{self.sensor_height.magnitude}"
-        )
+        return f"{self.vendor} {self.sensor_width.magnitude}x{self.sensor_height.magnitude}"

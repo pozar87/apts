@@ -46,8 +46,8 @@ def find_moon_libration_maxima(observer, start_date, end_date):
         return lat
 
     # Step of 2 days is safe for smooth geocentric libration cycles (~27.3 days)
-    geo_lib_lon.step_days = 2.0
-    geo_lib_lat.step_days = 2.0
+    setattr(geo_lib_lon, "step_days", 2.0)
+    setattr(geo_lib_lat, "step_days", 2.0)
 
     # 1. Stage 1: Coarse geocentric search for extreme positive/negative candidates
     geo_lon_max_times, _ = find_maxima(t0, t1, geo_lib_lon)
@@ -61,10 +61,7 @@ def find_moon_libration_maxima(observer, start_date, end_date):
             return [], []
 
         if lib_observer is None:
-            vals = [
-                geo_lib_lat(tc) if is_lat else geo_lib_lon(tc)
-                for tc in candidates
-            ]
+            vals = [geo_lib_lat(tc) if is_lat else geo_lib_lon(tc) for tc in candidates]
             return candidates, vals
 
         # Construct a 2D time grid spanning [-1.5, +1.5] days around each candidate date
@@ -76,7 +73,7 @@ def find_moon_libration_maxima(observer, start_date, end_date):
         flat_time = ts.tt_jd(grid_tt.ravel())
         lons, lats = planetary.get_moon_libration(flat_time, observer=lib_observer)
         vals = lats if is_lat else lons
-        vals_2d = vals.reshape(grid_tt.shape)
+        vals_2d = cast(np.ndarray, vals).reshape(grid_tt.shape)
 
         refined_times = []
         refined_vals = []
@@ -124,10 +121,22 @@ def find_moon_libration_maxima(observer, start_date, end_date):
     )
 
     all_lib_events = (
-        [(t, v, "longitude", "max") for t, v in zip(cast(Iterable[Any], lon_max_times), lon_max_vals)]
-        + [(t, v, "longitude", "min") for t, v in zip(cast(Iterable[Any], lon_min_times), lon_min_vals)]
-        + [(t, v, "latitude", "max") for t, v in zip(cast(Iterable[Any], lat_max_times), lat_max_vals)]
-        + [(t, v, "latitude", "min") for t, v in zip(cast(Iterable[Any], lat_min_times), lat_min_vals)]
+        [
+            (t, v, "longitude", "max")
+            for t, v in zip(cast(Iterable[Any], lon_max_times), lon_max_vals)
+        ]
+        + [
+            (t, v, "longitude", "min")
+            for t, v in zip(cast(Iterable[Any], lon_min_times), lon_min_vals)
+        ]
+        + [
+            (t, v, "latitude", "max")
+            for t, v in zip(cast(Iterable[Any], lat_max_times), lat_max_vals)
+        ]
+        + [
+            (t, v, "latitude", "min")
+            for t, v in zip(cast(Iterable[Any], lat_min_times), lat_min_vals)
+        ]
     )
 
     events = []
@@ -140,12 +149,12 @@ def find_moon_libration_maxima(observer, start_date, end_date):
     times_vec = ts.tt_jd([t.tt for t in event_times])
     obs_at_vec = observer.at(times_vec)
 
-    m_alts = fast_altaz(
-        obs_at_vec, moon_sf, temperature_C=10.0, pressure_mbar=1013.25
-    )[0].degrees
-    s_alts = fast_altaz(
-        obs_at_vec, sun, temperature_C=10.0, pressure_mbar=1013.25
-    )[0].degrees
+    m_alts = fast_altaz(obs_at_vec, moon_sf, temperature_C=10.0, pressure_mbar=1013.25)[
+        0
+    ].degrees
+    s_alts = fast_altaz(obs_at_vec, sun, temperature_C=10.0, pressure_mbar=1013.25)[
+        0
+    ].degrees
 
     m_alts_arr = np.atleast_1d(m_alts)
     s_alts_arr = np.atleast_1d(s_alts)
@@ -177,6 +186,7 @@ def find_moon_libration_maxima(observer, start_date, end_date):
         )
 
     return events
+
 
 def find_lunar_features(observer, start_date, end_date):
     """

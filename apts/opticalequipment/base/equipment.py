@@ -1,5 +1,5 @@
 import uuid
-from typing import Any, cast
+from typing import Any, ClassVar, cast
 
 import numpy as np
 
@@ -10,8 +10,7 @@ from ...utils import ConnectionType
 
 
 class OpticalEquipment:
-
-    _DATABASE: dict[Any, Any] = {}
+    _DATABASE: ClassVar[dict[Any, Any]] = {}
     path_layer: int = 3
 
     @classmethod

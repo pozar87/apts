@@ -1,4 +1,4 @@
-from typing import ClassVar
+from typing import Any, ClassVar, cast
 
 from ...constants import GraphConstants, OpticalType
 from ...i18n import gettext_ as _
@@ -52,8 +52,8 @@ class NakedEye(OutputOpticalEquipment):
         super().__init__(focal_length=focal_length, vendor=vendor)
 
         self.magnification = magnification
-        self.objective_diameter = objective_diameter * get_unit_registry().mm
-        self.apparent_fov_deg = apparent_fov_deg * get_unit_registry().deg
+        self.objective_diameter = cast(Any, objective_diameter * get_unit_registry().mm)
+        self.apparent_fov_deg = cast(Any, apparent_fov_deg * get_unit_registry().deg)
         self._type = OpticalType.VISUAL
 
     def get_name(self):
@@ -68,22 +68,22 @@ class NakedEye(OutputOpticalEquipment):
     def _zoom_divider(self):
         return self.focal_length
 
-    def fov(self):
+    def fov(self) -> Any:
         afov_deg = self.apparent_fov_deg.to("deg").magnitude
         fov_deg = calculate_naked_eye_fov(afov_deg, self.magnification)
         return fov_deg * get_unit_registry().deg
 
-    def exit_pupil(self, telescope=None, zoom=None):
+    def exit_pupil(self, telescope=None, zoom=None) -> Any:
         obj_mm = self.objective_diameter.to("mm").magnitude
         exit_pupil_mm = calculate_naked_eye_exit_pupil(obj_mm, self.magnification)
         return exit_pupil_mm * get_unit_registry().mm
 
-    def dawes_limit(self):
+    def dawes_limit(self) -> Any:
         obj_cm = self.objective_diameter.to("cm").magnitude
         limit_arcsec = calculate_naked_eye_dawes_limit(obj_cm)
         return limit_arcsec * get_unit_registry().arcsecond
 
-    def rayleigh_limit(self, wavelength_nm: float = 550):
+    def rayleigh_limit(self, wavelength_nm: float = 550) -> Any:
         obj_cm = self.objective_diameter.to("cm").magnitude
         limit_arcsec = calculate_naked_eye_rayleigh_limit(
             obj_cm, wavelength_nm=wavelength_nm

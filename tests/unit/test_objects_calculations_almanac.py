@@ -223,6 +223,7 @@ def test_calculate_altitude_at_transit_star_uses_apparent_position():
         observer_local_timezone=pytz.UTC,
         ts=ts,
     )
+    assert transit is not None
 
     alt = calculate_altitude_at_transit(
         skyfield_object=star,
