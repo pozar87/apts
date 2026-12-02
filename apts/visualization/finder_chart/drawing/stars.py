@@ -2,8 +2,8 @@ import logging
 import math
 from typing import TYPE_CHECKING, Any
 
-import matplotlib.pyplot as plt
 import numpy as np
+from matplotlib.axes import Axes
 
 if TYPE_CHECKING:
     from apts.events.event import Event
@@ -12,7 +12,7 @@ logger = logging.getLogger(__name__)
 
 
 def _plot_bright_stars_catalog(
-    ax: plt.Axes,
+    ax: Axes,
     obs_at_t: Any,
     az_min: float,
     az_max: float,
@@ -83,7 +83,7 @@ def _plot_bright_stars_catalog(
 
 
 def _plot_messier_catalog(
-    ax: plt.Axes,
+    ax: Axes,
     obs_at_t: Any,
     az_min: float,
     az_max: float,
@@ -126,7 +126,7 @@ def _plot_messier_catalog(
                 continue
 
             m_type = str(m_types[i]) if m_types[i] is not None else "Other"
-            m_color = get_messier_color(m_type, effective_dark_mode=True)
+            m_color = get_messier_color(m_type, dark_mode_enabled=True)
             m_name = str(m_names[i])
 
             ax.scatter(
@@ -154,7 +154,7 @@ def _plot_messier_catalog(
 
 
 def _plot_fallback_background_stars(
-    ax: plt.Axes,
+    ax: Axes,
     az_min: float,
     az_max: float,
     alt_max: float,
@@ -192,7 +192,7 @@ def _plot_fallback_background_stars(
 
 
 def _plot_background_stars(
-    ax: plt.Axes,
+    ax: Axes,
     az_min: float,
     az_max: float,
     alt_max: float,
@@ -223,9 +223,7 @@ def _plot_background_stars(
             _plot_bright_stars_catalog(
                 ax, obs_at_t, az_min, az_max, alt_max, p1_pos, p2_pos, theme
             )
-            _plot_messier_catalog(
-                ax, obs_at_t, az_min, az_max, alt_max, p1_pos, p2_pos
-            )
+            _plot_messier_catalog(ax, obs_at_t, az_min, az_max, alt_max, p1_pos, p2_pos)
             plotted_real = True
         except (ValueError, KeyError, AttributeError, TypeError, RuntimeError) as e:
             logger.debug(

@@ -113,7 +113,9 @@ class Telescope(OpticalEquipment):
         """
         aperture_mm = self.aperture.to("mm").magnitude
         central_obstruction_mm = self.central_obstruction.to("mm").magnitude
-        area_mm2 = telescope_calc.calculate_aperture_area(aperture_mm, central_obstruction_mm)
+        area_mm2 = telescope_calc.calculate_aperture_area(
+            aperture_mm, central_obstruction_mm
+        )
         return area_mm2 * (get_unit_registry().mm ** 2)
 
     def effective_aperture(self):
@@ -123,10 +125,12 @@ class Telescope(OpticalEquipment):
         """
         aperture_mm = self.aperture.to("mm").magnitude
         central_obstruction_mm = self.central_obstruction.to("mm").magnitude
-        eff_mm = telescope_calc.calculate_effective_aperture(aperture_mm, central_obstruction_mm)
+        eff_mm = telescope_calc.calculate_effective_aperture(
+            aperture_mm, central_obstruction_mm
+        )
         return eff_mm * get_unit_registry().mm
 
-    def dawes_limit(self):
+    def dawes_limit(self) -> Any:
         """
         Calculate the maximum resolving power of your telescope using the Dawes' Limit formula.
         https://en.wikipedia.org/wiki/Dawes%27_limit

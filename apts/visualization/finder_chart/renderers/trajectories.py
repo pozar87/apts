@@ -1,9 +1,9 @@
 import logging
 from datetime import timedelta
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
-import matplotlib.pyplot as plt
 import numpy as np
+from matplotlib.axes import Axes
 
 from ..calculations import _get_satellite_name
 
@@ -14,7 +14,7 @@ logger = logging.getLogger(__name__)
 
 
 def _draw_satellite_flyby_trail(
-    ax: plt.Axes,
+    ax: Axes,
     center_az: float,
     center_alt: float,
     event_obj: "Event",
@@ -28,6 +28,9 @@ def _draw_satellite_flyby_trail(
     # Try exact topocentric trajectory evaluation if place and satellite TLE are available
     place = getattr(event_obj, "place", None)
     calculated_trajectory = False
+    az_curve: Any = np.array([])
+    alt_curve: Any = np.array([])
+    az_start = alt_start = az_end = alt_end = az_peak = alt_peak = 0.0
 
     if place is not None and hasattr(place, "observer") and hasattr(place, "ts"):
         tle_sat_name = (
@@ -173,7 +176,7 @@ def _draw_satellite_flyby_trail(
 
 
 def _draw_meteor_shower_radiant(
-    ax: plt.Axes,
+    ax: Axes,
     center_az: float,
     center_alt: float,
     event_obj: "Event",
@@ -249,7 +252,7 @@ def _draw_meteor_shower_radiant(
 
 
 def _draw_rocket_launch_trajectory(
-    ax: plt.Axes,
+    ax: Axes,
     center_az: float,
     center_alt: float,
     event_obj: "Event",
@@ -303,7 +306,7 @@ def _draw_rocket_launch_trajectory(
 
 
 def _draw_planet_alignment(
-    ax: plt.Axes,
+    ax: Axes,
     all_positions: list[tuple[float, float]],
     event_obj: "Event",
     theme: dict,
@@ -347,7 +350,7 @@ def _draw_planet_alignment(
             zorder=15,
         )
 
-    mid_az = np.mean(az_vals) if az_vals else 90.0
+    mid_az = float(np.mean(az_vals)) if az_vals else 90.0
     max_alt = max(alt_vals) if alt_vals else 25.0
     ax.text(
         mid_az,

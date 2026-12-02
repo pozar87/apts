@@ -20,12 +20,18 @@ def _is_occulted(t, observer, moon, sun, planet):
     p = obs_at_t.observe(planet).apparent()
     sep = m.separation_from(p).degrees
     rad = np.degrees(np.arcsin(astronomy.MOON_RADIUS_KM / m.distance().km))
-    alt = fast_altaz(obs_at_t, moon, temperature_C=10.0, pressure_mbar=1013.25)[0].degrees
-    sun_alt = fast_altaz(obs_at_t, sun, temperature_C=10.0, pressure_mbar=1013.25)[0].degrees
+    alt = fast_altaz(obs_at_t, moon, temperature_C=10.0, pressure_mbar=1013.25)[
+        0
+    ].degrees
+    sun_alt = fast_altaz(obs_at_t, sun, temperature_C=10.0, pressure_mbar=1013.25)[
+        0
+    ].degrees
     return (sep < rad) & (alt > 0) & (sun_alt <= -6)
 
 
-def _process_occultation_window(observer, moon, sun, planet, simple_name, times, group, coarse_idx, ts):
+def _process_occultation_window(
+    observer, moon, sun, planet, simple_name, times, group, coarse_idx, ts
+):
     """
     Process a single contiguous window of potential occultation coarse points.
     """
@@ -38,7 +44,7 @@ def _process_occultation_window(observer, moon, sun, planet, simple_name, times,
     def check_fn(t):
         return _is_occulted(t, observer, moon, sun, planet)
 
-    check_fn.step_days = 0.005
+    setattr(check_fn, "step_days", 0.005)
     t_occ, _ = almanac.find_discrete(w_start_t, w_end_t, check_fn)
 
     t_list = list(t_occ)
@@ -181,7 +187,15 @@ def find_lunar_planetary_occultations(observer, start_date, end_date):
         for group in potential_groups:
             coarse_group = [np.where(coarse_idx == idx)[0][0] for idx in group]
             group_events = _process_occultation_window(
-                observer, moon, sun, planet, simple_name, times, coarse_group, coarse_idx, ts
+                observer,
+                moon,
+                sun,
+                planet,
+                simple_name,
+                times,
+                coarse_group,
+                coarse_idx,
+                ts,
             )
             events.extend(group_events)
 

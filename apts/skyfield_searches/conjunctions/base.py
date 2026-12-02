@@ -47,7 +47,7 @@ def find_conjunctions(
     else:
         step = 0.5  # ~12 hours
 
-    separation.step_days = step
+    setattr(separation, "step_days", step)
 
     times, separations = find_minima(t0, t1, separation)
 

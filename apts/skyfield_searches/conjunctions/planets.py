@@ -227,7 +227,7 @@ def find_planet_planet_occultations(observer, start_date, end_date):
                 return sep - (r1 + r2)
 
             # Step of 0.5 days is safe for these slow events
-            separation.step_days = 0.5
+            setattr(separation, "step_days", 0.5)
             times, _ = find_minima(t0, t1, separation)
 
             for t in times:

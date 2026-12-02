@@ -8,7 +8,9 @@ from skyfield.searchlib import find_minima
 from ..cache import get_ephemeris, get_timescale
 
 
-def fast_altaz(observer_or_pos, skyfield_obj=None, temperature_C=None, pressure_mbar=None):
+def fast_altaz(
+    observer_or_pos, skyfield_obj=None, temperature_C=None, pressure_mbar=None
+) -> tuple[Any, Any, Any]:
     """
     Fast AltAz calculation that bypasses expensive nutation, aberration, and
     light deflection calculations (Standard Apparent) by manually wrapping
@@ -34,9 +36,7 @@ def fast_altaz(observer_or_pos, skyfield_obj=None, temperature_C=None, pressure_
                 temperature_C=temperature_C, pressure_mbar=pressure_mbar
             )
         if hasattr(pos, "altaz"):
-            return pos.altaz(
-                temperature_C=temperature_C, pressure_mbar=pressure_mbar
-            )
+            return pos.altaz(temperature_C=temperature_C, pressure_mbar=pressure_mbar)
 
     app = Apparent(pos.position.au, pos.velocity.au_per_d, pos.t)
     app.center = pos.center
@@ -114,7 +114,7 @@ def _refine_conjunction(observer, obj1, obj2, rough_t, window_minutes=30.0):
 
         return p1.separation_from(p2).degrees
 
-    separation_func.step_days = 0.005  # 7.2 minutes step for minimization
+    setattr(separation_func, "step_days", 0.005)  # 7.2 minutes step for minimization
     times, _ = find_minima(t0, t1, separation_func)
 
     if len(times) > 0:

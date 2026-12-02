@@ -73,8 +73,8 @@ def find_saturn_ring_crossings(start_date, end_date):
 
     # Saturn's orbit is ~29 years, so these events are rare.
     # Step size of 30 days is safe for finding crossings.
-    earth_crossing_state.step_days = 30.0
-    sun_crossing_state.step_days = 30.0
+    setattr(earth_crossing_state, "step_days", 30.0)
+    setattr(sun_crossing_state, "step_days", 30.0)
 
     events = []
 

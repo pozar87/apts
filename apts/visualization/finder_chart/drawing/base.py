@@ -1,5 +1,5 @@
-import matplotlib.pyplot as plt
 import numpy as np
+from matplotlib.axes import Axes
 
 from ..calculations import (
     _get_compass_labels,
@@ -9,7 +9,7 @@ from ..constants import SKY_GRADIENT_COLORS
 
 
 def _setup_chart_axes_and_horizon(
-    ax: plt.Axes,
+    ax: Axes,
     az_min: float,
     az_max: float,
     alt_min: float,
@@ -36,7 +36,7 @@ def _setup_chart_axes_and_horizon(
 
     ax.imshow(
         sky_rgb,
-        extent=[az_min - 5.0, az_max + 5.0, 0.0, alt_max + 5.0],
+        extent=(az_min - 5.0, az_max + 5.0, 0.0, alt_max + 5.0),
         aspect="auto",
         origin="lower",
         zorder=1,
@@ -52,7 +52,7 @@ def _setup_chart_axes_and_horizon(
 
     ax.imshow(
         grd_rgb,
-        extent=[az_min - 5.0, az_max + 5.0, alt_min - 5.0, 0.0],
+        extent=(az_min - 5.0, az_max + 5.0, alt_min - 5.0, 0.0),
         aspect="auto",
         origin="lower",
         zorder=2,
@@ -63,7 +63,11 @@ def _setup_chart_axes_and_horizon(
 
     for c_az, c_code in _get_compass_labels(az_min, az_max):
         ax.plot(
-            [c_az, c_az], [0.0, -1.2], color=theme["horizon_line"], linewidth=1.0, zorder=4
+            [c_az, c_az],
+            [0.0, -1.2],
+            color=theme["horizon_line"],
+            linewidth=1.0,
+            zorder=4,
         )
         ax.text(
             c_az,
@@ -78,7 +82,7 @@ def _setup_chart_axes_and_horizon(
         )
 
 
-def _draw_chart_time_note_banner(ax: plt.Axes, note_text: str | None, theme: dict):
+def _draw_chart_time_note_banner(ax: Axes, note_text: str | None, theme: dict):
     """Renders a prominent informational banner on top of the chart figure for time shift or warning notes."""
     if not note_text:
         return

@@ -1,3 +1,6 @@
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime
+from typing import Any
 
 from ...catalogs.messier import get_messier_raw
 from ...catalogs.stars import get_bright_stars_raw
@@ -10,6 +13,16 @@ class EventCalculationWrappers:
     Mixin providing calculation delegation wrapper methods for AstronomicalEvents.
     Maintained for backward compatibility and clean dispatching.
     """
+
+    # Attributes supplied by the concrete AstronomicalEvents coordinator.
+    observer: Any
+    start_date: datetime
+    end_date: datetime
+    place: Any
+    ts: Any
+    eph: Any
+    executor: ThreadPoolExecutor
+    event_settings: dict[str, Any]
 
     def calculate_venus_greatest_brilliancy(self):
         return planetary_calc.calculate_venus_greatest_brilliancy(
@@ -128,9 +141,7 @@ class EventCalculationWrappers:
         )
 
     def calculate_culminations(self):
-        return sky.calculate_culminations(
-            self.observer, self.start_date, self.end_date
-        )
+        return sky.calculate_culminations(self.observer, self.start_date, self.end_date)
 
     def calculate_messier_culminations(self):
         return sky.calculate_messier_culminations(

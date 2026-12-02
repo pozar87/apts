@@ -49,7 +49,9 @@ def _compute_vectorized_transits(
 
     # Localize transits
     transit_times_local = transit_dti.tz_convert(local_timezone)
-    transits_arr = np.array(transit_times_local.to_pydatetime(), dtype=object)
+    transits_arr = np.array(
+        cast(Any, transit_times_local).to_pydatetime(), dtype=object
+    )
     transits_arr[~(valid_mask & transit_times_local.notnull())] = None
     transits = transits_arr.tolist()
 

@@ -38,9 +38,11 @@ def find_supermoons(start_date, end_date):
         return cast(Any, earth).at(t).observe(moon).distance().km
 
     # Optimization: perform global search once instead of iteratively per Full Moon.
-    distance_to_earth.step_days = 13.0
+    setattr(distance_to_earth, "step_days", 13.0)
     t_apogees, v_apogees = find_maxima(t_padded_start, t_padded_end, distance_to_earth)
-    t_perigees, v_perigees = find_minima(t_padded_start, t_padded_end, distance_to_earth)
+    t_perigees, v_perigees = find_minima(
+        t_padded_start, t_padded_end, distance_to_earth
+    )
 
     if len(v_perigees) == 0 or len(v_apogees) == 0:
         return []
@@ -67,16 +69,19 @@ def find_supermoons(start_date, end_date):
         threshold = perigee_dist + 0.1 * (apogee_dist - perigee_dist)
 
         if current_dist <= threshold:
-            events.append({
-                "date": t_full.utc_datetime(),
-                "event": "Supermoon",
-                "object": "Moon",
-                "type": "Supermoon",
-                "distance_km": float(current_dist),
-                "perigee_distance_km": float(perigee_dist)
-            })
+            events.append(
+                {
+                    "date": t_full.utc_datetime(),
+                    "event": "Supermoon",
+                    "object": "Moon",
+                    "type": "Supermoon",
+                    "distance_km": float(current_dist),
+                    "perigee_distance_km": float(perigee_dist),
+                }
+            )
 
     return events
+
 
 def find_moon_apogee_perigee(start_date, end_date):
     ts = get_timescale()
@@ -89,7 +94,7 @@ def find_moon_apogee_perigee(start_date, end_date):
     def distance_to_earth(t):
         return cast(Any, earth).at(t).observe(moon).distance().km
 
-    distance_to_earth.step_days = 13
+    setattr(distance_to_earth, "step_days", 13)
 
     # Optimization: find_maxima and find_minima return (times, values) where values
     # are the calculated distances in km. Using returned values directly bypasses
@@ -100,19 +105,23 @@ def find_moon_apogee_perigee(start_date, end_date):
     events = []
     if len(max_times) > 0:
         for i, t in enumerate(cast(Any, max_times)):
-            events.append({
-                "date": t.utc_datetime(),
-                "event": "Apogee",
-                "object": "Moon",
-                "distance_km": float(max_dist[i])
-            })
+            events.append(
+                {
+                    "date": t.utc_datetime(),
+                    "event": "Apogee",
+                    "object": "Moon",
+                    "distance_km": float(max_dist[i]),
+                }
+            )
     if len(min_times) > 0:
         for i, t in enumerate(cast(Any, min_times)):
-            events.append({
-                "date": t.utc_datetime(),
-                "event": "Perigee",
-                "object": "Moon",
-                "distance_km": float(min_dist[i])
-            })
+            events.append(
+                {
+                    "date": t.utc_datetime(),
+                    "event": "Perigee",
+                    "object": "Moon",
+                    "distance_km": float(min_dist[i]),
+                }
+            )
 
     return events

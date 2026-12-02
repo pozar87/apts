@@ -6,7 +6,7 @@ import numpy as np
 from ...utils import planetary
 
 # Thresholds for different numbers of planets (number: arc_degrees)
-PLANET_ALIGNMENT_THRESHOLDS = {
+PLANET_ALIGNMENT_THRESHOLDS: dict[int, float] = {
     3: 15,
     4: 30,
     5: 60,
@@ -79,7 +79,9 @@ def calculate_alignment_step_results(
     sorted_lons = np.take_along_axis(
         longitudes, sorted_indices, axis=0
     )  # (n_planets, num_steps)
-    lons_extended = np.vstack([sorted_lons, sorted_lons + 360.0])  # (2*n_planets, num_steps)
+    lons_extended = np.vstack(
+        [sorted_lons, sorted_lons + 360.0]
+    )  # (2*n_planets, num_steps)
 
     best_k = np.zeros(num_steps, dtype=int)
     best_arc = np.full(num_steps, 360.0)
@@ -88,7 +90,9 @@ def calculate_alignment_step_results(
     i_start = np.arange(n_planets)
     for k in range(3, n_planets + 1):
         i_end = np.arange(k - 1, k - 1 + n_planets)
-        arcs_k = lons_extended[i_end, :] - lons_extended[i_start, :]  # (n_planets, num_steps)
+        arcs_k = (
+            lons_extended[i_end, :] - lons_extended[i_start, :]
+        )  # (n_planets, num_steps)
         min_i_k = np.argmin(arcs_k, axis=0)  # (num_steps,)
         min_arc_k = np.min(arcs_k, axis=0)  # (num_steps,)
 

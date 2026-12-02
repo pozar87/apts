@@ -1,4 +1,4 @@
-from typing import ClassVar
+from typing import Any, ClassVar, cast
 
 from ...constants import GraphConstants, OpticalType
 from ...i18n import gettext_ as _
@@ -71,11 +71,13 @@ class Binoculars(OutputOpticalEquipment):
         # Call grandparent's init (OpticalEquipment)
         # We use a nominal focal_length (e.g., 1mm) because it's required by OpticalEquipment,
         # but not really used in the traditional sense for optical train calculations with binoculars.
-        super().__init__(focal_length=focal_length, vendor=vendor, mass=mass, outputs=outputs)
+        super().__init__(
+            focal_length=focal_length, vendor=vendor, mass=mass, outputs=outputs
+        )
 
         self.magnification = magnification
-        self.objective_diameter = objective_diameter * get_unit_registry().mm
-        self.apparent_fov_deg = apparent_fov_deg * get_unit_registry().deg
+        self.objective_diameter = cast(Any, objective_diameter * get_unit_registry().mm)
+        self.apparent_fov_deg = cast(Any, apparent_fov_deg * get_unit_registry().deg)
         self._type = OpticalType.BINOCULARS
 
     def get_name(self):
@@ -88,7 +90,7 @@ class Binoculars(OutputOpticalEquipment):
     def field_of_view(self, telescope, zoom, barlow_magnification):
         return self.fov()
 
-    def fov(self):
+    def fov(self) -> Any:
         afov_deg = self.apparent_fov_deg.to("deg").magnitude
         fov_deg = calculate_binoculars_fov(afov_deg, self.magnification)
         return fov_deg * get_unit_registry().deg
@@ -99,12 +101,12 @@ class Binoculars(OutputOpticalEquipment):
         # For consistency, return a value that makes the math work, or just follow Eyepiece's pattern.
         return self.focal_length
 
-    def exit_pupil(self, telescope=None, zoom=None):
+    def exit_pupil(self, telescope=None, zoom=None) -> Any:
         obj_mm = self.objective_diameter.to("mm").magnitude
         exit_pupil_mm = calculate_binoculars_exit_pupil(obj_mm, self.magnification)
         return exit_pupil_mm * get_unit_registry().mm
 
-    def dawes_limit(self):
+    def dawes_limit(self) -> Any:
         """
         Calculate the maximum resolving power using the Dawes' Limit formula.
         :return: limit in arcsecond
@@ -113,7 +115,7 @@ class Binoculars(OutputOpticalEquipment):
         limit_arcsec = calculate_binoculars_dawes_limit(obj_cm)
         return limit_arcsec * get_unit_registry().arcsecond
 
-    def rayleigh_limit(self, wavelength_nm: float = 550):
+    def rayleigh_limit(self, wavelength_nm: float = 550) -> Any:
         """
         Calculate the maximum resolving power using the Rayleigh Limit formula.
         θ = 1.22 * λ / D
@@ -128,7 +130,7 @@ class Binoculars(OutputOpticalEquipment):
         )
         return limit_arcsec * get_unit_registry().arcsecond
 
-    def limiting_magnitude(self):
+    def limiting_magnitude(self) -> Any:
         """
         Calculate approximate limiting magnitude.
         :return: range in magnitude
@@ -136,7 +138,7 @@ class Binoculars(OutputOpticalEquipment):
         obj_cm = self.objective_diameter.to("cm").magnitude
         return calculate_binoculars_limiting_magnitude(obj_cm)
 
-    def brightness(self, telescope=None, zoom=None):
+    def brightness(self, telescope=None, zoom=None) -> Any:
         exit_pupil_mm = self.exit_pupil().to("mm").magnitude
         return calculate_binoculars_brightness(exit_pupil_mm)
 

@@ -1,4 +1,3 @@
-
 import numpy as np
 from skyfield.searchlib import find_minima
 
@@ -46,6 +45,7 @@ def _get_max_separation_at_time(t, observer, bodies, use_apparent=False):
         min_dot = float(np.min(pair_dots))
         return float(np.degrees(np.arccos(np.clip(min_dot, -1.0, 1.0))))
 
+
 def find_groupings(observer, bodies, start_date, end_date, threshold_degrees=5.0):
     """
     Finds times when multiple celestial bodies are grouped together.
@@ -65,7 +65,7 @@ def find_groupings(observer, bodies, start_date, end_date, threshold_degrees=5.0
         return _get_max_separation_at_time(t, observer, bodies)
 
     # Step size: Moon moves ~13 deg/day. 5 degrees threshold -> 0.1 days step is safe.
-    max_separation.step_days = 0.1
+    setattr(max_separation, "step_days", 0.1)
 
     times, values = find_minima(t0, t1, max_separation)
 
@@ -73,11 +73,15 @@ def find_groupings(observer, bodies, start_date, end_date, threshold_degrees=5.0
     for t, val in zip(times, values):
         if val < threshold_degrees * 2:  # heuristic for group diameter
             # Re-calculate with apparent positions for final result
-            val_app = _get_max_separation_at_time(t, observer, bodies, use_apparent=True)
-            events.append({
-                "date": t.utc_datetime(),
-                "objects": [b[0] for b in bodies],
-                "max_separation_degrees": float(val_app),
-                "type": "Celestial Grouping",
-            })
+            val_app = _get_max_separation_at_time(
+                t, observer, bodies, use_apparent=True
+            )
+            events.append(
+                {
+                    "date": t.utc_datetime(),
+                    "objects": [b[0] for b in bodies],
+                    "max_separation_degrees": float(val_app),
+                    "type": "Celestial Grouping",
+                }
+            )
     return events

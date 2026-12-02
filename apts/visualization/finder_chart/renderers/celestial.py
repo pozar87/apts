@@ -1,9 +1,9 @@
 import logging
 from typing import TYPE_CHECKING
 
-import matplotlib.pyplot as plt
 import numpy as np
 from matplotlib import patches
+from matplotlib.axes import Axes
 
 if TYPE_CHECKING:
     from apts.events.event import Event
@@ -12,7 +12,7 @@ logger = logging.getLogger(__name__)
 
 
 def _draw_moon_phase(
-    ax: plt.Axes,
+    ax: Axes,
     x: float,
     y: float,
     radius_deg: float,
@@ -92,7 +92,7 @@ def _draw_moon_phase(
 
 
 def _draw_sun_disk(
-    ax: plt.Axes,
+    ax: Axes,
     x: float,
     y: float,
     radius_deg: float,
@@ -149,7 +149,7 @@ def _draw_sun_disk(
 
 
 def _draw_jovian_system(
-    ax: plt.Axes,
+    ax: Axes,
     center_az: float,
     center_alt: float,
     event_obj: "Event",

@@ -39,7 +39,7 @@ def find_oppositions(observer, planet_name, start_date, end_date):
     def opposition_angle_difference(t):
         return abs(abs(ecliptic_longitude_difference(t)) - 180)
 
-    opposition_angle_difference.step_days = 180
+    setattr(opposition_angle_difference, "step_days", 180)
 
     times, _ = find_minima(t0, t1, opposition_angle_difference)
 
@@ -84,7 +84,7 @@ def find_mars_closest_approach(start_date, end_date, observer=None):
 
     # Mars closest approach happens every ~780 days.
     # Step of 30 days is safe for find_minima.
-    distance_to_earth.step_days = 30.0
+    setattr(distance_to_earth, "step_days", 30.0)
     times, values = find_minima(t0, t1, distance_to_earth)
 
     events = []

@@ -105,7 +105,7 @@ class SmartTelescope(Telescope):
     def is_visual_output(self):
         return False
 
-    def pixel_size(self):
+    def pixel_size(self) -> Any:
         if "pixel_size" in self._calc_cache:
             return self._calc_cache["pixel_size"]
         if hasattr(self, "_pixel_size") and self._pixel_size is not None:

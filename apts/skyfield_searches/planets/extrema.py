@@ -45,7 +45,7 @@ def find_planetary_dichotomy(
 
         # Dichotomy happens twice per synodic period.
         # Step of 5 days is safe for Mercury (~116d synodic) and Venus (~584d synodic).
-        phase_angle_state.step_days = 5.0
+        setattr(phase_angle_state, "step_days", 5.0)
         times, _codes = almanac.find_discrete(t0, t1, phase_angle_state)
 
         for t in times:
@@ -93,7 +93,7 @@ def find_venus_greatest_brilliancy(observer: Any, start_date: Any, end_date: Any
 
     # Venus greatest brilliancy occurs every ~584 days.
     # A step of 30 days is safe to find the minimum.
-    magnitude.step_days = 30.0
+    setattr(magnitude, "step_days", 30.0)
     times, values = find_minima(t0, t1, magnitude)
 
     events = []
@@ -150,7 +150,7 @@ def find_stationary_points(observer, planet_name, start_date, end_date):
         return (ra_vel > 0).astype(int)
 
     # Planets stay retrograde for weeks/months, so 2 days step is safe.
-    ra_state.step_days = 2.0
+    setattr(ra_state, "step_days", 2.0)
     times, codes = almanac.find_discrete(t0, t1, ra_state)
 
     events = []
@@ -269,7 +269,7 @@ def find_greatest_elongations(observer, start_date, end_date):
             dot = np.sum(u_s * u_p, axis=0)
             return np.degrees(np.arccos(np.clip(dot, -1.0, 1.0)))
 
-        elongation.step_days = 2.0  # Elongations change slowly
+        setattr(elongation, "step_days", 2.0)  # Elongations change slowly
         times, separations = find_maxima(t0, t1, elongation)
 
         for t, sep in zip(cast(Any, times), separations):

@@ -1,6 +1,6 @@
 import logging
 from datetime import datetime, timezone
-from typing import Optional, Union
+from typing import Optional, Union, cast
 
 from skyfield.api import Time
 
@@ -73,7 +73,9 @@ class ObservationWindow:
         )
 
     def _find_best_observation_window(self, target_date=None):
-        return find_best_observation_window(self.place, self.conditions, target_date=target_date)
+        return find_best_observation_window(
+            self.place, self.conditions, target_date=target_date
+        )
 
     def _init_window_from_target_date(self, target_date):
         if self.sun_observation:
@@ -139,13 +141,14 @@ class ObservationWindow:
             )
         )
 
-    def _resolve_observation_local_time(self):
+    def _resolve_observation_local_time(self) -> datetime:
+        assert self.effective_date is not None
         if hasattr(self.effective_date, "utc_datetime"):
-            effective_dt = self.effective_date.utc_datetime().replace(
+            effective_dt = cast(datetime, self.effective_date.utc_datetime()).replace(
                 tzinfo=timezone.utc
             )
         else:
-            effective_dt = self.effective_date
+            effective_dt = cast(datetime, self.effective_date)
         return effective_dt.astimezone(self.place.local_timezone)
 
     def _normalize_window(self, start, stop):

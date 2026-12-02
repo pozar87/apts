@@ -2,17 +2,17 @@ import unittest
 from datetime import datetime
 from typing import Any, cast
 from unittest.mock import MagicMock, patch
-from apts.optics import OpticsUtils, OpticalPath
-from apts.opticalequipment.binoculars import Binoculars
-from apts.units import get_unit_registry
 
 # We need the real classes to use them with isinstance in OpticsUtils.expand
 from apts.opticalequipment.barlow import Barlow
+from apts.opticalequipment.binoculars import Binoculars
+from apts.opticalequipment.camera import Camera
 from apts.opticalequipment.diagonal import Diagonal
+from apts.opticalequipment.eyepiece import Eyepiece
 from apts.opticalequipment.filter import Filter
 from apts.opticalequipment.telescope import Telescope
-from apts.opticalequipment.eyepiece import Eyepiece
-from apts.opticalequipment.camera import Camera
+from apts.optics import OpticalPath, OpticsUtils
+from apts.units import get_unit_registry
 
 
 class TestOptics(unittest.TestCase):
@@ -80,17 +80,17 @@ class TestOptics(unittest.TestCase):
         b = MagicMock(spec=Barlow)
         d = MagicMock(spec=Diagonal)
         f = MagicMock(spec=Filter)
-        
+
         # Order: Telescope, Barlows, Diagonals, Filters, Others, Output
         path = OpticalPath(t, [b], [d], [f], [], e)
-        
+
         components = path.component_list()
         self.assertEqual(components, [t, b, d, f, e])
 
     def test_optical_path_component_list_binos(self) -> None:
         binos = MagicMock(spec=Binoculars)
         path = OpticalPath(binos, [], [], [], [], binos)
-        
+
         components = path.component_list()
         self.assertEqual(components, [binos])
 
@@ -286,7 +286,9 @@ class TestOptics(unittest.TestCase):
         with MagicMock() as mock_p_size:
             mock_p_size.to.return_value.magnitude = 3.76
             c.pixel_size.return_value = mock_p_size
-            self.assertAlmostEqual(cast(float, path.ideal_planetary_focal_ratio(k=5.0)), 18.8)
+            self.assertAlmostEqual(
+                cast(float, path.ideal_planetary_focal_ratio(k=5.0)), 18.8
+            )
 
         # Missing pixel size (robustness check)
         c.pixel_size.return_value = None
@@ -315,7 +317,7 @@ class TestOptics(unittest.TestCase):
             magnitude=10.0,
             sqm=21.0,
             exposure_time=exposure_time,
-            n_pix=1
+            n_pix=1,
         )
 
         self.assertEqual(n_subs, 5.0)
@@ -351,10 +353,12 @@ class TestOptics(unittest.TestCase):
             # Mock ring details
             mock_details.return_value = {
                 "major_axis_arcsec": 40.0,
-                "minor_axis_arcsec": 15.0
+                "minor_axis_arcsec": 15.0,
             }
 
-            major, minor = path.saturn_ring_size_in_pixels(datetime(2025, 1, 1))
+            ring_size = path.saturn_ring_size_in_pixels(datetime(2025, 1, 1))
+            assert ring_size is not None
+            major, minor = ring_size
             # 40.0 / 0.5 = 80.0
             # 15.0 / 0.5 = 30.0
             self.assertEqual(major, 80.0)
@@ -373,11 +377,13 @@ class TestOptics(unittest.TestCase):
             # exposure_time = 10s, declination = 0
             # trailing = (15.041 * 10 * cos(0)) / 1.0 = 150.41
             trailing = path.estimated_star_trailing(10.0, 0.0)
+            assert trailing is not None
             self.assertAlmostEqual(trailing, 150.41, places=2)
 
             # exposure_time = 10s, declination = 60 (cos(60)=0.5)
             # trailing = (15.041 * 10 * 0.5) / 1.0 = 75.205
             trailing_60 = path.estimated_star_trailing(10.0, 60.0)
+            assert trailing_60 is not None
             self.assertAlmostEqual(trailing_60, 75.205, places=3)
 
 

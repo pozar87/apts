@@ -248,7 +248,7 @@ def _find_moving_object_culminations(
             # This provides a major speedup for finding the maxima.
             return fast_altaz(observer.at(t), target_obj)[0].degrees
 
-        altitude_func.step_days = 0.5
+        setattr(altitude_func, "step_days", 0.5)
         times, altitudes = find_maxima(t0, t1, altitude_func)
 
         for t, alt in zip(cast(Any, times), altitudes):

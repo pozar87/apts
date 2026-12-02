@@ -139,14 +139,15 @@ class DiscoveryService:
                 cast(pd.Series, normalize_name(messier_obj.objects["NGC"])).dropna()
             )
 
-            ngc_full_norm = "NGC" + ngc_df["NGC_norm"].fillna("")
-            ic_full_norm = "IC" + ngc_df["IC_norm"].fillna("")
+            ngc_full_norm = "NGC" + cast(pd.Series, ngc_df["NGC_norm"]).fillna("")
+            ic_full_norm = "IC" + cast(pd.Series, ngc_df["IC_norm"]).fillna("")
 
+            messier_ngc_ids_list = list(messier_ngc_ids)
             is_messier_dup = (
-                ngc_df["Name_norm"].isin(messier_ngc_ids)
-                | ngc_full_norm.isin(messier_ngc_ids)
-                | ic_full_norm.isin(messier_ngc_ids)
-                | ngc_df["M"].notna()
+                cast(pd.Series, ngc_df["Name_norm"]).isin(messier_ngc_ids_list)
+                | ngc_full_norm.isin(messier_ngc_ids_list)
+                | ic_full_norm.isin(messier_ngc_ids_list)
+                | cast(pd.Series, ngc_df["M"]).notna()
             )
             ngc_df = ngc_df[~is_messier_dup]
 
@@ -244,8 +245,12 @@ class DiscoveryService:
             decs,
             t_sf.gmst,
             sin_dec=df["sin_dec"].values if "sin_dec" in df.columns else None,
-            cd_cr=df["cos_dec_cos_ra"].values if "cos_dec_cos_ra" in df.columns else None,
-            cd_sr=df["cos_dec_sin_ra"].values if "cos_dec_sin_ra" in df.columns else None,
+            cd_cr=df["cos_dec_cos_ra"].values
+            if "cos_dec_cos_ra" in df.columns
+            else None,
+            cd_sr=df["cos_dec_sin_ra"].values
+            if "cos_dec_sin_ra" in df.columns
+            else None,
         )
 
         # Add first-order refraction for consistency with visibility gating
@@ -261,8 +266,12 @@ class DiscoveryService:
             moon_ra.hours,
             moon_dec.degrees,
             sin_dec1=df["sin_dec"].values if "sin_dec" in df.columns else None,
-            cd_cr1=df["cos_dec_cos_ra"].values if "cos_dec_cos_ra" in df.columns else None,
-            cd_sr1=df["cos_dec_sin_ra"].values if "cos_dec_sin_ra" in df.columns else None,
+            cd_cr1=df["cos_dec_cos_ra"].values
+            if "cos_dec_cos_ra" in df.columns
+            else None,
+            cd_sr1=df["cos_dec_sin_ra"].values
+            if "cos_dec_sin_ra" in df.columns
+            else None,
         )
 
     @staticmethod

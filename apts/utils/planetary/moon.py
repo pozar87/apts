@@ -105,7 +105,7 @@ def get_moon_separation(obj, observer, time):
 
 def get_moon_libration(
     time: Any, observer: Any = None
-) -> tuple[float, float] | tuple[np.ndarray, np.ndarray]:
+) -> tuple[float | np.ndarray, float | np.ndarray]:
     """
     Returns the Moon's libration in longitude and latitude in degrees.
     Uses the IAU 2015 rotation model for high precision and vectorization.
@@ -126,7 +126,9 @@ def get_moon_libration(
     alpha0, delta0, W = _get_moon_orientation_elements(time)
     is_array = bool(hasattr(time, "shape") and time.shape)
 
-    return calculate_moon_selenographic_coords(v_mo, alpha0, delta0, W, is_array=is_array)
+    return calculate_moon_selenographic_coords(
+        v_mo, alpha0, delta0, W, is_array=is_array
+    )
 
 
 def get_moon_position_angle_bright_limb(time: Any) -> float:

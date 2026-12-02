@@ -52,7 +52,7 @@ def find_jupiter_grs_transits(
 
     # Jupiter rotates every ~9.9 hours (~0.41 days).
     # A step of 0.1 days (~2.4 hours) is safe to find every transit.
-    abs_diff.step_days = 0.1
+    setattr(abs_diff, "step_days", 0.1)
     times, _ = find_minima(t0, t1, abs_diff)
 
     if not len(times):
@@ -76,7 +76,9 @@ def find_jupiter_grs_transits(
     s_u = s_pos / np.linalg.norm(s_pos, axis=0)
     dot_js = np.sum(j_u * s_u, axis=0)
 
-    visible_mask = (alt.degrees > 0) & (sun_alt <= -6) & (dot_js < np.cos(np.radians(10.0)))  # type: ignore[operator]
+    visible_mask = (
+        (alt.degrees > 0) & (sun_alt <= -6) & (dot_js < np.cos(np.radians(10.0)))
+    )  # type: ignore[operator]
 
     events = []
     for i, t in enumerate(times):
