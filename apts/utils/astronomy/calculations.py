@@ -17,12 +17,14 @@ def _compute_vectorized_transits(
     )
     t0 = ts.utc(t0_dt)
     lon_hours = lon_decimal / 15.0
-    current_gmst = t0.gmst
+    # Transits happen when local apparent sidereal time equals the object's
+    # apparent right ascension, so GAST (not GMST) is the correct angle to use.
+    current_gast = t0.gast
     sidereal_to_solar = 0.99726957
 
     # Vectorized Transit calculation
-    target_gmst = (ras - lon_hours) % 24
-    dt_solar = ((target_gmst - current_gmst) % 24) * sidereal_to_solar
+    target_gast = (ras - lon_hours) % 24
+    dt_solar = ((target_gast - current_gast) % 24) * sidereal_to_solar
 
     # Performance Optimization: Use pd.DatetimeIndex directly instead of converting to pd.Series.
     # This avoids expensive Series wrapper allocation, .astype(object) timezone inference overhead,
@@ -104,6 +106,43 @@ def _compute_vectorized_rising_setting(
     return rises, sets
 
 
+def _precess_j2000_coordinates(ts, observer_date, ras, decs):
+    """Convert J2000 right ascensions/declinations to the observation date.
+
+    Catalog coordinates (Hipparcos, Messier, NGC, ...) are referred to J2000.
+    Comparing them directly against sidereal time ignores precession and
+    nutation, which by 2025 shifts transit times by ~68 s and much more near
+    the celestial pole (precession in RA scales as ``1 / cos(dec)``).
+
+    Skyfield's precession+nutation matrix (ICRS -> true equator and equinox of
+    date) is applied to all objects in a single vectorized matrix multiply, so
+    the correction costs well under a millisecond for 14k-object catalogs.
+
+    Annual aberration is intentionally not applied here; it is worth ~1.3 s of
+    transit time for ordinary stars and tens of seconds near the celestial pole.
+    """
+    if len(ras) == 0:
+        return ras, decs
+
+    current_dt = observer_date.utc_datetime()
+    t0_dt = current_dt.replace(
+        hour=0, minute=0, second=0, microsecond=0, tzinfo=pytz.UTC
+    )
+    rotation = ts.utc(t0_dt).M
+
+    ra_rad = np.deg2rad(np.asarray(ras, dtype=float) * 15.0)
+    dec_rad = np.deg2rad(np.asarray(decs, dtype=float))
+    cos_dec = np.cos(dec_rad)
+    vectors = np.vstack(
+        (cos_dec * np.cos(ra_rad), cos_dec * np.sin(ra_rad), np.sin(dec_rad))
+    )
+    rotated = rotation @ vectors
+
+    dec_out = np.rad2deg(np.arcsin(np.clip(rotated[2], -1.0, 1.0)))
+    ra_out = (np.rad2deg(np.arctan2(rotated[1], rotated[0])) % 360.0) / 15.0
+    return ra_out, dec_out
+
+
 def vectorized_geometric_compute(
     ts,
     lat_deg,
@@ -117,11 +156,21 @@ def vectorized_geometric_compute(
     sin_dec=None,
     cd_cr=None,
     cd_sr=None,
+    j2000=False,
 ):
     """
     Generic vectorized transit, altitude, rising, and setting calculation.
     Uses vectorized numpy operations and geometric approximations for speed.
+
+    Set ``j2000=True`` when ``ras``/``decs`` are catalog coordinates referred to
+    the J2000 epoch; they will be precessed and nutated to the observation date
+    before use.
     """
+    if j2000:
+        ras, decs = _precess_j2000_coordinates(ts, observer_date, ras, decs)
+        # Precomputed direction cosines were derived from J2000 coordinates.
+        sin_dec = None
+
     transits, transit_dti = _compute_vectorized_transits(
         ts, lon_decimal, local_timezone, observer_date, ras, valid_mask
     )
