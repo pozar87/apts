@@ -125,18 +125,37 @@ class TestNGC(unittest.TestCase):
         stop = datetime.datetime(2025, 2, 19, 22, 0, 0, tzinfo=pytz.UTC)
 
         visible = self.ngc.get_visible(conditions, start, stop, clean=False)
-        if visible.empty:
-            self.skipTest("No NGC objects visible for this test window")
+        self.assertFalse(visible.empty)
 
-        idx = visible.index[0]
-        star = self.ngc.objects.loc[idx, "skyfield_object"]
-        magnitude = self.ngc.objects.loc[idx, ObjectTableLabels.MAGNITUDE]
-        size = self.ngc.objects.loc[idx, ObjectTableLabels.SIZE_MAJOR]
+        from pint import Quantity
+        from skyfield.api import Star as SkyfieldStar
+
+        restored = {}
+        for idx in visible.index[:5]:
+            star = self.ngc.objects.loc[idx, "skyfield_object"]
+            magnitude = self.ngc.objects.loc[idx, ObjectTableLabels.MAGNITUDE]
+            size_major = self.ngc.objects.loc[idx, ObjectTableLabels.SIZE_MAJOR]
+            size_minor = self.ngc.objects.loc[idx, ObjectTableLabels.SIZE_MINOR]
+            self.assertIsInstance(star, SkyfieldStar)
+            self.assertIsInstance(magnitude, Quantity)
+            self.assertIsInstance(size_major, Quantity)
+            self.assertIsInstance(size_minor, Quantity)
+            restored[idx] = (star, magnitude, size_major, size_minor)
 
         # A warm call must reuse the restored objects rather than rebuilding them.
         visible_again = self.ngc.get_visible(conditions, start, stop, clean=False)
-        self.assertIs(self.ngc.objects.loc[idx, "skyfield_object"], star)
-        self.assertIs(self.ngc.objects.loc[idx, ObjectTableLabels.MAGNITUDE], magnitude)
-        self.assertIs(self.ngc.objects.loc[idx, ObjectTableLabels.SIZE_MAJOR], size)
-        self.assertIs(visible_again.loc[idx, "skyfield_object"], star)
-        self.assertIs(visible_again.loc[idx, ObjectTableLabels.MAGNITUDE], magnitude)
+        for idx, (star, magnitude, size_major, size_minor) in restored.items():
+            self.assertIs(self.ngc.objects.loc[idx, "skyfield_object"], star)
+            self.assertIs(
+                self.ngc.objects.loc[idx, ObjectTableLabels.MAGNITUDE], magnitude
+            )
+            self.assertIs(
+                self.ngc.objects.loc[idx, ObjectTableLabels.SIZE_MAJOR], size_major
+            )
+            self.assertIs(
+                self.ngc.objects.loc[idx, ObjectTableLabels.SIZE_MINOR], size_minor
+            )
+            self.assertIs(visible_again.loc[idx, "skyfield_object"], star)
+            self.assertIs(
+                visible_again.loc[idx, ObjectTableLabels.MAGNITUDE], magnitude
+            )

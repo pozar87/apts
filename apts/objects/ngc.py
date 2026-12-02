@@ -16,8 +16,10 @@ def _object_array(values: Sequence[object]) -> np.ndarray:
 
     Assigning a plain list/Series of Pint quantities through ``DataFrame.loc``
     makes Pandas attempt a float coercion for every element before falling back
-    to object dtype. Building the object array element-by-element avoids that
-    failed coercion (and its per-quantity ``__float__`` calls).
+    to object dtype. Building the object array first avoids that failed
+    coercion (and its per-quantity ``__float__`` calls). We fill it
+    element-by-element because broadcasting a Quantity ndarray into an object
+    array (``arr[:] = quantities``) would strip the units.
     """
     result = np.empty(len(values), dtype=object)
     for i, value in enumerate(values):

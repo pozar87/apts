@@ -259,7 +259,7 @@ python scripts/benchmark_equipment_data.py --profile  # cProfile hot spots
 | first call (cold restoration) | 100.2 ms | 48.6 ms | 51% |
 | subsequent call (warm) | 16.0 ms | 11.0 ms | 31% |
 
-The returned DataFrame still contains the same `Star`/`Quantity` objects (same values and dtypes); only the assignment path changed.
+Before numbers were measured with the same script on `master` on the same machine and catalog. The timer covers the whole `get_visible()` call (visibility filtering plus restoration), not restoration alone. The returned DataFrame still contains the same `Star`/`Quantity` objects (same values and dtypes); only the assignment path changed.
 
 Run the benchmark with:
 
