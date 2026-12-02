@@ -107,3 +107,36 @@ class TestNGC(unittest.TestCase):
                 hasattr(self.ngc.objects.loc[idx, "Magnitude"], "magnitude")
             )
             self.assertTrue(hasattr(visible.loc[idx, "Magnitude"], "magnitude"))
+
+    def test_ngc_get_visible_restoration_is_idempotent(self):
+        self.ngc.objects["skyfield_object"] = None
+        self.ngc.objects["Magnitude"] = self.ngc.objects[
+            "Magnitude_float"
+        ].values.astype(object)
+
+        from apts.conditions import Conditions
+        from apts.units import get_unit_registry
+
+        ureg = get_unit_registry()
+        conditions = Conditions()
+        conditions.max_object_magnitude = 10 * ureg.mag
+        conditions.min_object_altitude = 20 * ureg.degree
+        start = datetime.datetime(2025, 2, 19, 20, 0, 0, tzinfo=pytz.UTC)
+        stop = datetime.datetime(2025, 2, 19, 22, 0, 0, tzinfo=pytz.UTC)
+
+        visible = self.ngc.get_visible(conditions, start, stop, clean=False)
+        if visible.empty:
+            self.skipTest("No NGC objects visible for this test window")
+
+        idx = visible.index[0]
+        star = self.ngc.objects.loc[idx, "skyfield_object"]
+        magnitude = self.ngc.objects.loc[idx, ObjectTableLabels.MAGNITUDE]
+        size = self.ngc.objects.loc[idx, ObjectTableLabels.SIZE_MAJOR]
+
+        # A warm call must reuse the restored objects rather than rebuilding them.
+        visible_again = self.ngc.get_visible(conditions, start, stop, clean=False)
+        self.assertIs(self.ngc.objects.loc[idx, "skyfield_object"], star)
+        self.assertIs(self.ngc.objects.loc[idx, ObjectTableLabels.MAGNITUDE], magnitude)
+        self.assertIs(self.ngc.objects.loc[idx, ObjectTableLabels.SIZE_MAJOR], size)
+        self.assertIs(visible_again.loc[idx, "skyfield_object"], star)
+        self.assertIs(visible_again.loc[idx, ObjectTableLabels.MAGNITUDE], magnitude)

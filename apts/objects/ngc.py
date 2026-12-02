@@ -1,4 +1,4 @@
-from typing import cast
+from typing import Sequence, cast
 
 import numpy as np
 import pandas as pd
@@ -9,6 +9,20 @@ from ..catalogs.ngc import normalize_name as internal_normalize_name
 from ..constants import ObjectTableLabels
 from .base import Objects
 from .utils import filter_technical_columns
+
+
+def _object_array(values: Sequence[object]) -> np.ndarray:
+    """Return an object ndarray that keeps arbitrary Python objects intact.
+
+    Assigning a plain list/Series of Pint quantities through ``DataFrame.loc``
+    makes Pandas attempt a float coercion for every element before falling back
+    to object dtype. Building the object array element-by-element avoids that
+    failed coercion (and its per-quantity ``__float__`` calls).
+    """
+    result = np.empty(len(values), dtype=object)
+    for i, value in enumerate(values):
+        result[i] = value
+    return result
 
 
 class NGC(Objects):
@@ -84,15 +98,17 @@ class NGC(Objects):
         # Identify which visible objects still need restoration (missing Skyfield object
         # or Pint Quantity magnitude). We use the master catalog (self.objects) as the
         # source of truth for existing restorations.
-        # Optimization: Use list comprehension over .values to minimize Pandas overhead.
-        indices_needing_restoration = [
-            idx
-            for idx in visible.index
-            if pd.isnull(self.objects.at[idx, "skyfield_object"])
-            or not hasattr(self.objects.at[idx, "Magnitude"], "magnitude")
-        ]
+        # Optimization: select the visible rows once and use a vectorized null check,
+        # instead of two scalar ``.at`` lookups per visible object.
+        visible_index = visible.index
+        skyfield_objects = self.objects.loc[visible_index, "skyfield_object"]
+        magnitudes = self.objects.loc[visible_index, "Magnitude"]
+        needs_restoration = pd.isnull(skyfield_objects).to_numpy() | np.array(
+            [not hasattr(m, "magnitude") for m in magnitudes.to_numpy()]
+        )
+        indices_needing_restoration = cast(pd.Index, visible_index[needs_restoration])
 
-        if indices_needing_restoration:
+        if len(indices_needing_restoration) > 0:
             # Vectorized Skyfield Star restoration
             # Since NGC catalog has fixed RA/Dec, we can use them directly
             ras = self.objects.loc[indices_needing_restoration, "ra_hours"].values
@@ -101,14 +117,18 @@ class NGC(Objects):
                 Star(ra_hours=r, dec_degrees=d) if pd.notna(r) and pd.notna(d) else None
                 for r, d in zip(ras, decs)
             ]
-            self.objects.loc[indices_needing_restoration, "skyfield_object"] = sky_objs
+            self.objects.loc[indices_needing_restoration, "skyfield_object"] = (
+                _object_array(sky_objs)
+            )
 
             # Vectorized Pint Magnitude restoration
             mags_q = list(
                 self.objects.loc[indices_needing_restoration, "Magnitude_float"].values
                 * ureg.mag
             )
-            self.objects.loc[indices_needing_restoration, "Magnitude"] = mags_q
+            self.objects.loc[indices_needing_restoration, "Magnitude"] = _object_array(
+                mags_q
+            )
 
             # Vectorized Pint Size restoration
             # Extract plain floats first to handle both raw floats and already-restored Quantities
@@ -136,13 +156,14 @@ class NGC(Objects):
             sizes_minor_q = list(sizes_minor_floats * ureg.arcminute)
             self.objects.loc[
                 indices_needing_restoration, ObjectTableLabels.SIZE_MAJOR
-            ] = sizes_major_q
+            ] = _object_array(sizes_major_q)
             self.objects.loc[
                 indices_needing_restoration, ObjectTableLabels.SIZE_MINOR
-            ] = sizes_minor_q
+            ] = _object_array(sizes_minor_q)
 
             # Refresh the 'visible' slice with restored objects for returning to the caller.
-            # Optimization: Direct .loc column assignment is significantly faster than visible.update().
+            # Optimization: pass object ndarrays instead of Series/lists so Pandas does not
+            # try to coerce each Pint quantity or Skyfield object while assigning.
             restored_cols = [
                 "skyfield_object",
                 ObjectTableLabels.MAGNITUDE,
@@ -152,7 +173,7 @@ class NGC(Objects):
             for col in restored_cols:
                 visible.loc[indices_needing_restoration, col] = self.objects.loc[
                     indices_needing_restoration, col
-                ]
+                ].to_numpy(dtype=object)
 
         if clean:
             visible = filter_technical_columns(cast(pd.DataFrame, visible))
