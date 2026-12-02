@@ -1,5 +1,7 @@
-from typing import overload, Literal, Tuple, Union, Any, cast
+from typing import Any, Literal, Tuple, Union, cast, overload
+
 import pandas as pd
+
 
 @overload
 def decdeg2dms(dd: Any, pretty: Literal[True]) -> str: ...
@@ -7,13 +9,16 @@ def decdeg2dms(dd: Any, pretty: Literal[True]) -> str: ...
 def decdeg2dms(
     dd: Any, pretty: Literal[False] = False
 ) -> Tuple[float, float, float]: ...
-def decdeg2dms(
-    dd: Any, pretty: bool = False
-) -> Union[str, Tuple[float, float, float]]:
+def decdeg2dms(dd: Any, pretty: bool = False) -> Union[str, Tuple[float, float, float]]:
     is_pandas_series = hasattr(dd, "iloc")
     dd_val = dd.iloc[0] if is_pandas_series else dd
-    mnt, sec = divmod(dd_val * 3600, 60)
+
+    # DMS is a sign-magnitude representation: the sign applies to the whole
+    # value, so convert the absolute value and restore the sign on degrees.
+    sign = -1 if dd_val < 0 else 1
+    mnt, sec = divmod(abs(dd_val) * 3600, 60)
     deg, mnt = divmod(mnt, 60)
+    deg *= sign
 
     if pretty:
         return f"{int(deg)}°{int(mnt)}'{int(sec)}\""
@@ -21,9 +26,12 @@ def decdeg2dms(
         return deg, mnt, sec
 
 
-def dms2decdeg(dms):
+def dms2decdeg(dms: Tuple[float, float, float]) -> float:
     deg, mnt, sec = dms
-    return deg + mnt / 60 + sec / 3600
+    # The sign of any component applies to the whole DMS value, so normalize
+    # negative components to positive magnitudes before combining them.
+    sign = -1.0 if deg < 0 or mnt < 0 or sec < 0 else 1.0
+    return sign * (abs(deg) + abs(mnt) / 60 + abs(sec) / 3600)
 
 
 def parse_ra_to_hours(ra: Union[str, pd.Series]) -> Union[float, pd.Series, None]:
